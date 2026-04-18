@@ -167,8 +167,6 @@ const App: React.FC = () => {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
       const budgetId = payload.presupuesto_id || payload.id;
 
-      // Local mutable snapshot of orders so que la búsqueda de existingOrder
-      // refleje el estado real después del cleanup (evita duplicados / pérdidas).
       let currentOrders: any[] = [...(data.orders || [])];
 
       if (isBudget && budgetId) {
@@ -188,12 +186,17 @@ const App: React.FC = () => {
         const targetDate = payload.fecha || getArgentinaDate();
         const targetDateOnly = String(targetDate).split(' ')[0];
 
-        // Agrupar items por proveedor (clave normalizada en UPPER+trim para evitar duplicar
-        // pedidos por diferencias de casing / espacios, conservando el nombre original).
         const itemsByProvider = (payload.items || []).reduce((acc: any, item: any) => {
           if (Number(item.cantidad) < 0) return acc;
 
-          const nombreProv = (item.proveedor || "Sin Proveedor").trim();
+          // Intentar obtener el nombre del proveedor del ítem o del maestro de artículos
+          let nombreProv = (item.proveedor || "").trim();
+          if (!nombreProv || nombreProv === "S/D" || nombreProv === "Sin Proveedor") {
+            const masterArt = data.articles.find((a: any) => String(a.id) === String(item.articleId));
+            if (masterArt?.proveedor) nombreProv = masterArt.proveedor.trim();
+          }
+
+          if (!nombreProv) nombreProv = "Sin Proveedor";
           const key = nombreProv.toUpperCase();
           if (!acc[key]) acc[key] = { nombre: nombreProv, items: [] };
 
@@ -212,15 +215,11 @@ const App: React.FC = () => {
         for (const key in itemsByProvider) {
           const { nombre: nombreProv, items: newItemsFromThisBudget } = itemsByProvider[key];
 
-          // Búsqueda robusta del proveedor en maestro: razón social case-insensitive + trim.
+          // Búsqueda robusta del proveedor en maestro
           const provObj = data.providers.find((p: any) =>
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
 
-          // existingOrder: buscar en el snapshot local (ya actualizado tras cleanup).
-          // Matcheo robusto: misma fecha (YYYY-MM-DD) Y (mismo proveedor_id numérico
-          // O mismo nombre case-insensitive). Esto evita crear pedidos duplicados
-          // cuando el nombre viene con casing / espacios distintos.
           const existingOrder = currentOrders.find((o: any) => {
             const oFechaOnly = String(o.fecha || '').split(' ')[0];
             if (oFechaOnly !== targetDateOnly) return false;
@@ -267,7 +266,6 @@ const App: React.FC = () => {
           const consolidatedItems = Array.from(mergedItemsMap.values());
           const totalConsolidado = consolidatedItems.reduce((sum: number, i: any) => sum + (Number(i.total_costo) || 0), 0);
 
-          // Determinar proveedor_id numérico: preferir maestro, si no usar el ya guardado.
           const resolvedProvId = provObj?.id
             ? Number(provObj.id)
             : (existingOrder?.proveedor_id && existingOrder.proveedor_id !== ''
@@ -295,8 +293,6 @@ const App: React.FC = () => {
             body: JSON.stringify(pedidoData)
           });
 
-          // Mantener el snapshot local sincronizado para que iteraciones posteriores
-          // (y re-guardados consecutivos) vean el estado actualizado.
           const savedId = orderId || saveResp?.last_id;
           if (savedId) {
             const idx = currentOrders.findIndex((o: any) => String(o.id) === String(savedId));
@@ -542,7 +538,7 @@ const App: React.FC = () => {
         title={confirmModal?.title || ''}
         message={confirmModal?.message || ''}
         onConfirm={confirmModal?.onConfirm || (() => {})}
-        onCancel={() => setConfirmModal(null)}
+        onCancel={confirmModal?.onCancel || (() => setConfirmModal(null))}
       />
 
       <div className="fixed bottom-24 lg:bottom-8 right-4 lg:right-8 z-[1000] flex flex-col gap-2">
