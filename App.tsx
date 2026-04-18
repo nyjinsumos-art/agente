@@ -165,7 +165,26 @@ const App: React.FC = () => {
     setIsSyncing(true);
     try {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
+      const isProvider = (table === 'proveedores' || table === 'proveedor');
       const budgetId = payload.presupuesto_id || payload.id;
+
+      // Lógica especial para cambio de nombre de proveedor
+      if (isProvider && payload.id) {
+        const oldProv = data.providers.find((p: any) => String(p.id) === String(payload.id));
+        if (oldProv && oldProv.razon_social !== payload.razon_social) {
+          const affectedArticles = data.articles.filter((a: any) => a.proveedor === oldProv.razon_social);
+          if (affectedArticles.length > 0) {
+            addToast(`Actualizando ${affectedArticles.length} artículos del proveedor...`);
+            for (const art of affectedArticles) {
+              await safeFetch(`${API_URL}?action=save&table=articulos&admin_id=${session.admin_id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...art, proveedor: payload.razon_social })
+              });
+            }
+          }
+        }
+      }
 
       let currentOrders: any[] = [...(data.orders || [])];
 
@@ -214,7 +233,6 @@ const App: React.FC = () => {
         for (const key in itemsByProvider) {
           const { nombre: nombreProv, items: newItemsFromThisBudget } = itemsByProvider[key];
 
-          // Búsqueda robusta: Intentamos encontrar el proveedor por nombre exacto o parcial
           const provObj = data.providers.find((p: any) =>
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
