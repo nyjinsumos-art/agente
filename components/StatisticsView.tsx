@@ -1,14 +1,19 @@
 import React, { useMemo, memo } from 'react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
-  Legend, AreaChart, Area, Cell
+  AreaChart, Area
 } from 'recharts';
 import { 
-  Users, Truck, TrendingUp, ShoppingBag, 
-  DollarSign, Calendar, ArrowUpRight, ArrowDownRight
+  Users, TrendingUp, ShoppingBag, 
+  DollarSign, ArrowUpRight, ArrowDownRight
 } from 'lucide-react';
 
 const fN = (val: number) => val.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const calcTrend = (curr: number, prev: number) => {
+  if (prev === 0) return curr > 0 ? 100 : 0;
+  return ((curr - prev) / prev) * 100;
+};
 
 const StatWidget = memo(({ title, value, subValue, subLabel, icon: Icon, colorClass, trend }: any) => (
   <div className={`p-6 rounded-[2.5rem] bg-white shadow-xl border border-black/5 flex flex-col relative overflow-hidden transition-all hover:scale-[1.02]`}>
@@ -36,14 +41,13 @@ const StatWidget = memo(({ title, value, subValue, subLabel, icon: Icon, colorCl
   </div>
 ));
 
-const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = [], orders = [] }) => {
+const StatisticsView: React.FC<any> = ({ clients = [], budgets = [], orders = [] }) => {
   const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   const today = new Date();
   const currentMonth = today.getMonth();
   const currentYear = today.getFullYear();
 
   const stats = useMemo(() => {
-    // Inicializar datos mensuales
     const monthlyData = Array(12).fill(0).map((_, i) => ({
       name: monthNames[i],
       ventas: 0,
@@ -56,7 +60,10 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
     let totalComprasMes = 0;
     let totalComprasMesAnterior = 0;
 
-    // Procesar Ventas (Presupuestos)
+    const prevMonthDate = new Date(currentYear, currentMonth - 1, 1);
+    const pm = prevMonthDate.getMonth();
+    const py = prevMonthDate.getFullYear();
+
     budgets.forEach((b: any) => {
       if (b.estado === 'Anulado' || !b.fecha) return;
       const date = new Date(b.fecha + 'T00:00:00');
@@ -68,18 +75,10 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
         monthlyData[m].ventas += total;
         monthlyData[m].utilidad += total;
         if (m === currentMonth) totalVentasMes += total;
-      } else if (y === currentYear - 1 && m === currentMonth) {
-        // Opcional: comparación con mismo mes año anterior o mes calendario anterior
       }
-
-      // Comparación con mes anterior cronológico
-      const prevMonthDate = new Date(currentYear, currentMonth - 1, 1);
-      if (y === prevMonthDate.getFullYear() && m === prevMonthDate.getMonth()) {
-        totalVentasMesAnterior += total;
-      }
+      if (y === py && m === pm) totalVentasMesAnterior += total;
     });
 
-    // Procesar Compras (Pedidos)
     orders.forEach((o: any) => {
       if (o.estado === 'Anulado' || !o.fecha) return;
       const date = new Date(o.fecha + 'T00:00:00');
@@ -92,17 +91,8 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
         monthlyData[m].utilidad -= total;
         if (m === currentMonth) totalComprasMes += total;
       }
-
-      const prevMonthDate = new Date(currentYear, currentMonth - 1, 1);
-      if (y === prevMonthDate.getFullYear() && m === prevMonthDate.getMonth()) {
-        totalComprasMesAnterior += total;
-      }
+      if (y === py && m === pm) totalComprasMesAnterior += total;
     });
-
-    const calcTrend = (curr: number, prev: number) => {
-      if (prev === 0) return curr > 0 ? 100 : 0;
-      return ((curr - prev) / prev) * 100;
-    };
 
     return {
       monthlyData,
@@ -110,8 +100,6 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       totalVentasMesAnterior,
       totalComprasMes,
       totalComprasMesAnterior,
-      ventasTrend: calcTrend(totalVentasMes, totalVentasMesAnterior),
-      comprasTrend: calcTrend(totalComprasMes, totalComprasMesAnterior),
       utilidadMes: totalVentasMes - totalComprasMes,
       utilidadMesAnterior: totalVentasMesAnterior - totalComprasMesAnterior
     };
@@ -119,7 +107,6 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
 
   return (
     <div className="space-y-8 animate-m3-sheet max-w-7xl mx-auto px-4 pb-32">
-      {/* Widgets de Resumen */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatWidget 
           title="Ventas del Mes" 
@@ -128,7 +115,7 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
           subValue={`$${fN(stats.totalVentasMesAnterior)}`} 
           icon={TrendingUp} 
           colorClass="bg-emerald-600" 
-          trend={stats.ventasTrend}
+          trend={calcTrend(stats.totalVentasMes, stats.totalVentasMesAnterior)}
         />
         <StatWidget 
           title="Compras del Mes" 
@@ -137,13 +124,13 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
           subValue={`$${fN(stats.totalComprasMesAnterior)}`} 
           icon={ShoppingBag} 
           colorClass="bg-blue-600" 
-          trend={stats.comprasTrend}
+          trend={calcTrend(stats.totalComprasMes, stats.totalComprasMesAnterior)}
         />
         <StatWidget 
           title="Cartera Clientes" 
           value={clients.length} 
-          subLabel="Activos" 
-          subValue={clients.filter((c:any) => c.estado !== 'Inactivo').length} 
+          subLabel="Total Registrados" 
+          subValue={clients.length} 
           icon={Users} 
           colorClass="bg-indigo-600" 
         />
@@ -158,7 +145,6 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
         />
       </div>
 
-      {/* Gráfico Comparativo Mensual */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div className="bg-white p-8 rounded-[3rem] shadow-2xl border border-black/5">
           <div className="flex justify-between items-center mb-8">
