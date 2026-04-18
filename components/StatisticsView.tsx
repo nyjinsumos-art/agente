@@ -1,142 +1,198 @@
 import React, { useMemo, memo } from 'react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
-  PieChart, Pie, Cell, LabelList
+  AreaChart, Area
 } from 'recharts';
 import { 
-  Users, Truck, TrendingUp, ShoppingBag, 
-  Target, Package, DollarSign, Calendar
+  Users, TrendingUp, ShoppingBag, 
+  DollarSign, ArrowUpRight, ArrowDownRight
 } from 'lucide-react';
-
-const DAY_PALETTE = [
-  '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', 
-  '#f97316', '#6366f1', '#14b8a6', '#f43f5e', '#84cc16', '#a855f7', '#0ea5e9'
-];
 
 const fN = (val: number) => val.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const StatWidget = memo(({ title, value, subValue, subLabel, icon: Icon, gradient, borderShadow }: any) => (
-  <div className={`p-6 rounded-[2.5rem] flex flex-col items-center justify-center text-center min-h-[180px] relative overflow-hidden transition-all hover:scale-[1.02] border-b-4 ${gradient} ${borderShadow} shadow-xl group`}>
-    <div className="z-10 mb-4">
-      <div className="w-12 h-12 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center shadow-lg border border-white/30 mx-auto">
-        <Icon size={24} className="text-white" />
+const calcTrend = (curr: number, prev: number) => {
+  if (prev === 0) return curr > 0 ? 100 : 0;
+  return ((curr - prev) / prev) * 100;
+};
+
+const StatWidget = memo(({ title, value, subValue, subLabel, icon: Icon, colorClass, trend }: any) => (
+  <div className={`p-6 rounded-[2.5rem] bg-white shadow-xl border border-black/5 flex flex-col relative overflow-hidden transition-all hover:scale-[1.02]`}>
+    <div className="flex justify-between items-start mb-4 relative z-10">
+      <div className={`p-3 rounded-2xl ${colorClass} text-white shadow-lg`}>
+        <Icon size={24} />
       </div>
-    </div>
-    <div className="z-10 w-full">
-      <p className="text-[10px] font-black text-white/70 uppercase tracking-widest mb-1">{title}</p>
-      <h3 className="text-xl sm:text-2xl font-black text-white tracking-tighter truncate">{value}</h3>
-      {subValue !== undefined && (
-        <div className="mt-2 pt-2 border-t border-white/10 w-full">
-          <p className="text-[8px] font-black text-white/50 uppercase tracking-widest">{subLabel}</p>
-          <p className="text-xs font-bold text-white/80 tracking-tight">{subValue}</p>
+      {trend !== undefined && (
+        <div className={`flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-lg ${trend >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+          {trend >= 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
+          {Math.abs(trend).toFixed(1)}%
         </div>
       )}
     </div>
-    <Icon size={80} className="absolute -right-4 -bottom-4 opacity-5 text-white transform rotate-12" />
+    <div className="relative z-10">
+      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{title}</p>
+      <h3 className="text-2xl font-black text-slate-800 tracking-tighter">{value}</h3>
+      {subValue !== undefined && (
+        <p className="mt-2 text-[9px] font-bold text-slate-400 uppercase tracking-tight">
+          {subLabel}: <span className="text-slate-600">{subValue}</span>
+        </p>
+      )}
+    </div>
+    <Icon size={80} className="absolute -right-4 -bottom-4 opacity-[0.03] text-slate-900 transform rotate-12" />
   </div>
 ));
 
-const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = [], orders = [] }) => {
-  const monthNames = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+const StatisticsView: React.FC<any> = ({ clients = [], budgets = [], orders = [] }) => {
+  const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   const today = new Date();
-  const currentMonthStr = today.toISOString().slice(0, 7);
-  
-  const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const prevMonthStr = prevMonthDate.toISOString().slice(0, 7);
+  const currentMonth = today.getMonth();
+  const currentYear = today.getFullYear();
 
   const stats = useMemo(() => {
-    const months = Array(12).fill(0).map((_, i) => ({ 
-      name: monthNames[i], 
-      monthProfit: 0, 
-      ...Object.fromEntries(Array.from({length: 31}, (_, d) => [`d${d+1}`, 0])),
-      ...Object.fromEntries(Array.from({length: 31}, (_, d) => [`d${d+1}_real`, 0]))
+    const monthlyData = Array(12).fill(0).map((_, i) => ({
+      name: monthNames[i],
+      ventas: 0,
+      compras: 0,
+      utilidad: 0
     }));
-    
-    let vAcc = 0, vPrevAcc = 0, cAcc = 0, cPrevAcc = 0;
 
-    // Procesar Ventas de forma eficiente
-    budgets.forEach(b => {
+    let totalVentasMes = 0;
+    let totalVentasMesAnterior = 0;
+    let totalComprasMes = 0;
+    let totalComprasMesAnterior = 0;
+
+    const prevMonthDate = new Date(currentYear, currentMonth - 1, 1);
+    const pm = prevMonthDate.getMonth();
+    const py = prevMonthDate.getFullYear();
+
+    budgets.forEach((b: any) => {
       if (b.estado === 'Anulado' || !b.fecha) return;
-      const parts = b.fecha.split('-');
-      const mIdx = parseInt(parts[1]) - 1;
-      const dNum = parseInt(parts[2]);
+      const date = new Date(b.fecha + 'T00:00:00');
+      const m = date.getMonth();
+      const y = date.getFullYear();
       const total = Number(b.total) || 0;
 
-      if (mIdx >= 0 && mIdx < 12) {
-        months[mIdx][`d${dNum}_real`] += total;
-        months[mIdx].monthProfit += total;
+      if (y === currentYear) {
+        monthlyData[m].ventas += total;
+        monthlyData[m].utilidad += total;
+        if (m === currentMonth) totalVentasMes += total;
       }
-      
-      if (b.fecha.startsWith(currentMonthStr)) vAcc += total;
-      else if (b.fecha.startsWith(prevMonthStr)) vPrevAcc += total;
+      if (y === py && m === pm) totalVentasMesAnterior += total;
     });
 
-    // Procesar Compras
-    orders.forEach(o => {
+    orders.forEach((o: any) => {
       if (o.estado === 'Anulado' || !o.fecha) return;
-      const parts = o.fecha.split('-');
-      const mIdx = parseInt(parts[1]) - 1;
-      const dNum = parseInt(parts[2]);
+      const date = new Date(o.fecha + 'T00:00:00');
+      const m = date.getMonth();
+      const y = date.getFullYear();
       const total = Number(o.total) || 0;
 
-      if (mIdx >= 0 && mIdx < 12) {
-        months[mIdx][`d${dNum}_real`] -= total;
-        months[mIdx].monthProfit -= total;
+      if (y === currentYear) {
+        monthlyData[m].compras += total;
+        monthlyData[m].utilidad -= total;
+        if (m === currentMonth) totalComprasMes += total;
       }
-      
-      if (o.fecha.startsWith(currentMonthStr)) cAcc += total;
-      else if (o.fecha.startsWith(prevMonthStr)) cPrevAcc += total;
+      if (y === py && m === pm) totalComprasMesAnterior += total;
     });
 
-    // Normalizar datos para el gráfico (escala logarítmica visual)
-    months.forEach(m => {
-      for (let d = 1; d <= 31; d++) {
-        const real = m[`d${d}_real`];
-        m[`d${d}`] = real !== 0 ? 5 + Math.log10(Math.abs(real) + 1) : 0;
-      }
-    });
-
-    return { 
-      chartData: months, 
-      vAcc, vPrevAcc, cAcc, cPrevAcc,
-      pAcc: vAcc - cAcc, pPrevAcc: vPrevAcc - cPrevAcc
+    return {
+      monthlyData,
+      totalVentasMes,
+      totalVentasMesAnterior,
+      totalComprasMes,
+      totalComprasMesAnterior,
+      utilidadMes: totalVentasMes - totalComprasMes,
+      utilidadMesAnterior: totalVentasMesAnterior - totalComprasMesAnterior
     };
-  }, [budgets, orders, currentMonthStr, prevMonthStr]);
+  }, [budgets, orders, currentMonth, currentYear]);
 
   return (
     <div className="space-y-8 animate-m3-sheet max-w-7xl mx-auto px-4 pb-32">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatWidget title="Ventas Mes" value={`$${fN(stats.vAcc)}`} subLabel="Anterior" subValue={`$${fN(stats.vPrevAcc)}`} icon={TrendingUp} gradient="bg-emerald-600" borderShadow="border-emerald-800" />
-        <StatWidget title="Compras Mes" value={`$${fN(stats.cAcc)}`} subLabel="Anterior" subValue={`$${fN(stats.cPrevAcc)}`} icon={ShoppingBag} gradient="bg-blue-600" borderShadow="border-blue-800" />
-        <StatWidget title="Clientes" value={clients.length} icon={Users} gradient="bg-indigo-600" borderShadow="border-indigo-800" />
-        <StatWidget title="Rentabilidad" value={`$${fN(stats.pAcc)}`} subLabel="Anterior" subValue={`$${fN(stats.pPrevAcc)}`} icon={DollarSign} gradient="bg-orange-600" borderShadow="border-orange-800" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatWidget 
+          title="Ventas del Mes" 
+          value={`$${fN(stats.totalVentasMes)}`} 
+          subLabel="Mes Anterior" 
+          subValue={`$${fN(stats.totalVentasMesAnterior)}`} 
+          icon={TrendingUp} 
+          colorClass="bg-emerald-600" 
+          trend={calcTrend(stats.totalVentasMes, stats.totalVentasMesAnterior)}
+        />
+        <StatWidget 
+          title="Compras del Mes" 
+          value={`$${fN(stats.totalComprasMes)}`} 
+          subLabel="Mes Anterior" 
+          subValue={`$${fN(stats.totalComprasMesAnterior)}`} 
+          icon={ShoppingBag} 
+          colorClass="bg-blue-600" 
+          trend={calcTrend(stats.totalComprasMes, stats.totalComprasMesAnterior)}
+        />
+        <StatWidget 
+          title="Cartera Clientes" 
+          value={clients.length} 
+          subLabel="Total Registrados" 
+          subValue={clients.length} 
+          icon={Users} 
+          colorClass="bg-indigo-600" 
+        />
+        <StatWidget 
+          title="Utilidad Neta" 
+          value={`$${fN(stats.utilidadMes)}`} 
+          subLabel="Mes Anterior" 
+          subValue={`$${fN(stats.utilidadMesAnterior)}`} 
+          icon={DollarSign} 
+          colorClass="bg-orange-600" 
+          trend={calcTrend(stats.utilidadMes, stats.utilidadMesAnterior)}
+        />
       </div>
 
-      <div className="bg-white p-6 lg:p-10 rounded-[2.5rem] shadow-2xl border border-black/5">
-        <h3 className="font-black text-slate-800 uppercase tracking-widest mb-8">Rentabilidad Diaria</h3>
-        <div className="h-[400px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={stats.chartData}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-              <XAxis dataKey="name" tick={{fontSize: 10, fontWeight: 900}} axisLine={false} tickLine={false} />
-              <YAxis hide />
-              <Tooltip cursor={{fill: 'transparent'}} content={({active, payload}) => {
-                if (active && payload && payload.length) {
-                  const data = payload[0].payload;
-                  return (
-                    <div className="bg-slate-900 text-white p-4 rounded-2xl shadow-xl text-xs font-black">
-                      <p className="uppercase mb-1">{data.name}</p>
-                      <p className="text-emerald-400">NETO: $ {fN(data.monthProfit)}</p>
-                    </div>
-                  );
-                }
-                return null;
-              }} />
-              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-                <Bar key={d} dataKey={`d${d}`} stackId="a" fill={DAY_PALETTE[(d - 1) % DAY_PALETTE.length]} />
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="bg-white p-8 rounded-[3rem] shadow-2xl border border-black/5">
+          <div className="flex justify-between items-center mb-8">
+            <h3 className="font-black text-slate-800 uppercase tracking-widest text-xs">Ventas vs Compras {currentYear}</h3>
+            <div className="flex gap-4">
+              <div className="flex items-center gap-2"><div className="w-3 h-3 bg-emerald-500 rounded-full"></div><span className="text-[9px] font-black text-slate-400 uppercase">Ventas</span></div>
+              <div className="flex items-center gap-2"><div className="w-3 h-3 bg-blue-500 rounded-full"></div><span className="text-[9px] font-black text-slate-400 uppercase">Compras</span></div>
+            </div>
+          </div>
+          <div className="h-[350px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.monthlyData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fontWeight: 900, fill: '#94a3b8'}} />
+                <YAxis axisLine={false} tickLine={false} tick={{fontSize: 10, fontWeight: 900, fill: '#94a3b8'}} tickFormatter={(v) => `$${v/1000}k`} />
+                <Tooltip 
+                  cursor={{fill: '#f8fafc'}} 
+                  contentStyle={{borderRadius: '1.5rem', border: 'none', boxShadow: '0 20px 50px rgba(0,0,0,0.1)', padding: '15px'}}
+                  itemStyle={{fontSize: '11px', fontWeight: '900', textTransform: 'uppercase'}}
+                />
+                <Bar dataKey="ventas" fill="#10b981" radius={[6, 6, 0, 0]} barSize={20} />
+                <Bar dataKey="compras" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={20} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="bg-white p-8 rounded-[3rem] shadow-2xl border border-black/5">
+          <h3 className="font-black text-slate-800 uppercase tracking-widest text-xs mb-8">Tendencia de Utilidad</h3>
+          <div className="h-[350px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={stats.monthlyData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorUtil" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fontWeight: 900, fill: '#94a3b8'}} />
+                <YAxis axisLine={false} tickLine={false} tick={{fontSize: 10, fontWeight: 900, fill: '#94a3b8'}} tickFormatter={(v) => `$${v/1000}k`} />
+                <Tooltip 
+                  contentStyle={{borderRadius: '1.5rem', border: 'none', boxShadow: '0 20px 50px rgba(0,0,0,0.1)', padding: '15px'}}
+                />
+                <Area type="monotone" dataKey="utilidad" stroke="#f59e0b" strokeWidth={4} fillOpacity={1} fill="url(#colorUtil)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </div>
     </div>
