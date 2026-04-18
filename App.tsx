@@ -443,7 +443,7 @@ const App: React.FC = () => {
                   <>
                     <GenericTable 
                       title="Inventario" 
-                      columns={['Detalle', 'Categoría', 'Costo', 'Venta', 'Porcentaje', 'Fecha Modificación']} 
+                      columns={['Detalle', 'Categoría', 'Costo', 'Venta', 'Porcentaje', 'Fecha']} 
                       data={data.articles} 
                       onAdd={() => setIsCreating(true)} 
                       onEdit={setEditingItem} 
