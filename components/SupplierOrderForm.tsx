@@ -159,13 +159,18 @@ const SupplierOrderForm = ({ onCancel, onSave, initialData, articles = [], provi
 
   useEffect(() => {
     if (initialData) {
+      // Intentar recuperar datos frescos del proveedor si el nombre coincide
+      const provMaster = providers.find((p: any) => 
+        (p.razon_social || "").trim().toUpperCase() === (initialData.proveedor || "").trim().toUpperCase()
+      );
+
       setFormData({ 
         id: initialData.id, 
         proveedor: initialData.proveedor || '', 
-        proveedor_id: initialData.proveedor_id ? Number(initialData.proveedor_id) : null,
-        proveedor_telefono: initialData.proveedor_telefono || '',
-        proveedor_localidad: initialData.proveedor_localidad || '',
-        proveedor_direccion: initialData.proveedor_direccion || '',
+        proveedor_id: provMaster?.id || initialData.proveedor_id || null,
+        proveedor_telefono: provMaster?.telefono || initialData.proveedor_telefono || '',
+        proveedor_localidad: provMaster?.localidad || initialData.proveedor_localidad || '',
+        proveedor_direccion: provMaster?.direccion || initialData.proveedor_direccion || '',
         fecha: initialData.fecha || getLocalDate(), 
         total: Number(initialData.total) || 0, 
         estado: initialData.estado || 'A Pagar', 
@@ -184,7 +189,7 @@ const SupplierOrderForm = ({ onCancel, onSave, initialData, articles = [], provi
       setItems(mapped);
       setIsDirty(false);
     }
-  }, [initialData, articles]);
+  }, [initialData, articles, providers]);
 
   useEffect(() => {
     const newTotal = items.reduce((acc, it) => acc + (Number(it.total_costo) || 0), 0);

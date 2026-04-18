@@ -189,7 +189,6 @@ const App: React.FC = () => {
         const itemsByProvider = (payload.items || []).reduce((acc: any, item: any) => {
           if (Number(item.cantidad) < 0) return acc;
 
-          // Intentar obtener el nombre del proveedor del ítem o del maestro de artículos
           let nombreProv = (item.proveedor || "").trim();
           if (!nombreProv || nombreProv === "S/D" || nombreProv === "Sin Proveedor") {
             const masterArt = data.articles.find((a: any) => String(a.id) === String(item.articleId));
@@ -215,7 +214,7 @@ const App: React.FC = () => {
         for (const key in itemsByProvider) {
           const { nombre: nombreProv, items: newItemsFromThisBudget } = itemsByProvider[key];
 
-          // Búsqueda robusta del proveedor en maestro
+          // Búsqueda robusta: Intentamos encontrar el proveedor por nombre exacto o parcial
           const provObj = data.providers.find((p: any) =>
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
