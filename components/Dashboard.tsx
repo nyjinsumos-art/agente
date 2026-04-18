@@ -1,6 +1,6 @@
 import React, { useState, useEffect, memo, useRef, useMemo } from 'react';
 import { 
-  User, Calendar, Clock, CloudSun, Sun,
+  User, Calendar, Clock, CloudSun, Sun, Cloud, CloudRain, CloudLightning, Snowflake, CloudFog,
   MapPin, Navigation, Route, Trash2, Plus, 
   RefreshCw, ChevronUp, ChevronDown, 
   Activity, MapPinned, DollarSign, Radio, 
@@ -61,6 +61,19 @@ const Dashboard: React.FC<any> = ({
   const mapRef = useRef<any>(null);
   const leafletLoaded = useRef(false);
 
+  // Mapeo de códigos de clima de Open-Meteo a iconos de Lucide
+  const getWeatherIcon = (code: number) => {
+    if (code === 0) return <Sun className="text-yellow-400" size={32} />;
+    if (code >= 1 && code <= 3) return <CloudSun className="text-blue-200" size={32} />;
+    if (code === 45 || code === 48) return <CloudFog className="text-slate-300" size={32} />;
+    if (code >= 51 && code <= 55) return <CloudRain className="text-blue-300" size={32} />;
+    if (code >= 61 && code <= 65) return <CloudRain className="text-blue-400" size={32} />;
+    if (code >= 71 && code <= 77) return <Snowflake className="text-blue-100" size={32} />;
+    if (code >= 80 && code <= 82) return <CloudRain className="text-blue-500" size={32} />;
+    if (code >= 95) return <CloudLightning className="text-yellow-500" size={32} />;
+    return <Cloud size={32} />;
+  };
+
   useEffect(() => {
     fetch('https://dolarapi.com/v1/dolares/oficial').then(r => r.json()).then(d => setDolarData(d)).catch(e => console.error("Error Dólar:", e));
     if (navigator.geolocation) {
@@ -73,7 +86,6 @@ const Dashboard: React.FC<any> = ({
       });
     }
 
-    // Cargar configuración de seguimiento
     const loadConfig = async () => {
       try {
         const session = JSON.parse(sessionStorage.getItem('gestor_mas_session') || '{}');
@@ -279,9 +291,14 @@ const Dashboard: React.FC<any> = ({
         </div>
 
         <div className="bg-blue-500 p-6 rounded-[2.5rem] text-white flex flex-col items-center justify-center text-center min-h-[140px] relative overflow-hidden shadow-xl border-b-4 border-blue-700/30">
-           <CloudSun size={70} className="absolute -right-4 -bottom-4 opacity-10 rotate-12" />
+           <div className="absolute -right-4 -bottom-4 opacity-10 rotate-12">
+              {weather ? getWeatherIcon(weather.weathercode) : <CloudSun size={70} />}
+           </div>
            <p className="text-[10px] font-black uppercase tracking-[0.2em] opacity-60 mb-2">Clima Local</p>
-           <h3 className="text-3xl font-black drop-shadow-md">{weather ? `${weather.temperature}°C` : '--°C'}</h3>
+           <div className="flex items-center gap-3">
+              {weather && getWeatherIcon(weather.weathercode)}
+              <h3 className="text-3xl font-black drop-shadow-md">{weather ? `${weather.temperature}°C` : '--°C'}</h3>
+           </div>
         </div>
 
         <div className="bg-slate-800 p-6 rounded-[2.5rem] text-white flex flex-col items-center justify-center text-center min-h-[140px] relative overflow-hidden shadow-xl border-b-4 border-slate-950/30">
