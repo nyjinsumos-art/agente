@@ -84,6 +84,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
       'fechadecreacion': row.created_at || row.fecha_creacion,
       'fechamodificacion': row.fecha_modificacion || row.updated_at || '-',
       'fechademodificacion': row.fecha_modificacion || row.updated_at || row.created_at || row.fecha,
+      'actualizado': row.fecha_modificacion || row.updated_at || row.created_at || '-',
       'formadepago': row.condicion_pago || row.condicion,
       'detalle': row.descripcion || row.detalle,
       'costo': row.costo,
@@ -147,7 +148,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
 
   const formatCellValue = useCallback((val: any, colName: string): any => {
     const lowerCol = colName.toLowerCase();
-    if ((lowerCol.includes('fecha') || lowerCol.includes('modificacion') || lowerCol.includes('creacion')) && val && val !== '-') {
+    if ((lowerCol.includes('fecha') || lowerCol.includes('modificacion') || lowerCol.includes('creacion') || lowerCol.includes('actualizado')) && val && val !== '-') {
       try {
         const datePart = String(val).includes(' ') ? String(val).split(' ')[0] : (String(val).includes('T') ? String(val).split('T')[0] : String(val));
         const parts = datePart.split('-');
@@ -330,7 +331,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
                 return (
                   <tr key={rowId} className={`hover:bg-slate-50/50 transition-colors ${isSelected ? 'bg-emerald-50/30' : ''}`}>
                     <td className="px-6 py-5 text-center">
-                      {enableSelection && <button onClick={() => toggleSelectRow(rowId)} className="text-emerald-600">{isSelected ? <CheckSquare size={20}/> : <Square size={20} className="text-slate-200"/>}</button>}
+                      {enableSelection && <button onClick={toggleSelectRow(rowId)} className="text-emerald-600">{isSelected ? <CheckSquare size={20}/> : <Square size={20} className="text-slate-200"/>}</button>}
                     </td>
                     {columns.map((col, colIdx) => {
                       const customCell = renderCell ? renderCell(row, col) : undefined;
