@@ -138,6 +138,8 @@ const GenericTable: React.FC<GenericTableProps> = ({
     });
   }, [data, searchTerm, columns, findValueByColumnName]);
 
+  const totalPages = useMemo(() => Math.ceil(filteredData.length / ROWS_PER_PAGE), [filteredData]);
+
   const paginatedData = useMemo(() => {
     const start = (currentPage - 1) * ROWS_PER_PAGE;
     return filteredData.slice(start, start + ROWS_PER_PAGE);
@@ -368,9 +370,23 @@ const GenericTable: React.FC<GenericTableProps> = ({
       
       {filteredData.length > ROWS_PER_PAGE && (
         <div className="flex justify-center items-center gap-6 py-4">
-          <button onClick={() => handlePageChange(Math.max(1, currentPage - 1))} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all"><ChevronLeft size={20}/></button>
-          <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Página {currentPage} de {Math.ceil(filteredData.length / ROWS_PER_PAGE)}</span>
-          <button onClick={() => handlePageChange(Math.min(Math.ceil(filteredData.length / ROWS_PER_PAGE), currentPage + 1))} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all"><ChevronRight size={20}/></button>
+          {currentPage > 1 ? (
+            <button onClick={() => handlePageChange(currentPage - 1)} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all">
+              <ChevronLeft size={20}/>
+            </button>
+          ) : (
+            <div className="w-[52px]" /> /* Espaciador para mantener el centro */
+          )}
+          
+          <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Página {currentPage} de {totalPages}</span>
+          
+          {currentPage < totalPages ? (
+            <button onClick={() => handlePageChange(currentPage + 1)} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all">
+              <ChevronRight size={20}/>
+            </button>
+          ) : (
+            <div className="w-[52px]" /> /* Espaciador para mantener el centro */
+          )}
         </div>
       )}
     </div>
