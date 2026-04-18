@@ -97,7 +97,6 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
         loadedItems = typeof initialData.items === 'string' ? JSON.parse(initialData.items) : (Array.isArray(initialData.items) ? initialData.items : []);
       } catch (e) { loadedItems = []; }
       
-      // Enriquecer items cargados con proveedor si falta
       const enriched = loadedItems.map((it: any) => {
         if (!it.proveedor && it.articleId) {
           const art = articles.find((a: any) => String(a.id) === String(it.articleId));
@@ -147,6 +146,18 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
     }));
     setClientSearch(c.direccion || c.razon_social);
     setShowClientResults(false);
+    setIsDirty(true);
+  };
+
+  const handleClientInputChange = (val: string) => {
+    setClientSearch(val);
+    // Actualizamos tanto cliente como dirección para que el texto manual se guarde
+    setFormData(prev => ({
+      ...prev,
+      cliente: val,
+      direccion: val
+    }));
+    setShowClientResults(true);
     setIsDirty(true);
   };
 
@@ -233,7 +244,14 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
     const statusToSave = finalStatus || formData.estado;
     setIsSaving(true);
     try {
-      const payload = { ...formData, estado: statusToSave, items, total: Number(totalFinal.toFixed(2)), cliente: (formData.cliente || clientSearch).trim() };
+      const payload = { 
+        ...formData, 
+        estado: statusToSave, 
+        items, 
+        total: Number(totalFinal.toFixed(2)), 
+        cliente: (formData.cliente || clientSearch).trim(),
+        direccion: (formData.direccion || clientSearch).trim()
+      };
       await onSave(payload);
       setIsDirty(false);
     } catch (e) { 
@@ -301,7 +319,15 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
           <div className="bg-white p-4 rounded-xl shadow-sm">
             <div className="relative" ref={clientSearchRef}>
               <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Dirección de Entrega / Cliente (Editable)</label>
-              <input type="text" value={clientSearch} disabled={isLocked} onFocus={() => !isLocked && setShowClientResults(true)} onChange={(e) => { setClientSearch(e.target.value); setFormData(prev => ({...prev, cliente: e.target.value})); setShowClientResults(true); setIsDirty(true); }} placeholder="Buscar cliente o escribir dirección..." className="w-full px-4 py-3 border border-slate-200 rounded-xl font-black text-[10px]" />
+              <input 
+                type="text" 
+                value={clientSearch} 
+                disabled={isLocked} 
+                onFocus={() => !isLocked && setShowClientResults(true)} 
+                onChange={(e) => handleClientInputChange(e.target.value)} 
+                placeholder="Buscar cliente o escribir dirección..." 
+                className="w-full px-4 py-3 border border-slate-200 rounded-xl font-black text-[10px]" 
+              />
               {showClientResults && filteredClients.length > 0 && !isLocked && (
                 <div className="absolute left-0 right-0 top-full mt-1 z-[150] bg-white rounded-xl shadow-2xl border max-h-[250px] overflow-y-auto">
                   {filteredClients.map((c: any) => (
