@@ -84,7 +84,6 @@ const GenericTable: React.FC<GenericTableProps> = ({
       'fechadecreacion': row.created_at || row.fecha_creacion,
       'fechamodificacion': row.fecha_modificacion || row.updated_at || '-',
       'fechademodificacion': row.fecha_modificacion || row.updated_at || row.created_at || row.fecha,
-      'actualizado': row.fecha_modificacion || row.updated_at || row.created_at || '-',
       'formadepago': row.condicion_pago || row.condicion,
       'detalle': row.descripcion || row.detalle,
       'costo': row.costo,
@@ -139,8 +138,6 @@ const GenericTable: React.FC<GenericTableProps> = ({
     });
   }, [data, searchTerm, columns, findValueByColumnName]);
 
-  const totalPages = useMemo(() => Math.ceil(filteredData.length / ROWS_PER_PAGE), [filteredData]);
-
   const paginatedData = useMemo(() => {
     const start = (currentPage - 1) * ROWS_PER_PAGE;
     return filteredData.slice(start, start + ROWS_PER_PAGE);
@@ -148,7 +145,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
 
   const formatCellValue = useCallback((val: any, colName: string): any => {
     const lowerCol = colName.toLowerCase();
-    if ((lowerCol.includes('fecha') || lowerCol.includes('modificacion') || lowerCol.includes('creacion') || lowerCol.includes('actualizado')) && val && val !== '-') {
+    if ((lowerCol.includes('fecha') || lowerCol.includes('modificacion') || lowerCol.includes('creacion')) && val && val !== '-') {
       try {
         const datePart = String(val).includes(' ') ? String(val).split(' ')[0] : (String(val).includes('T') ? String(val).split('T')[0] : String(val));
         const parts = datePart.split('-');
@@ -237,7 +234,17 @@ const GenericTable: React.FC<GenericTableProps> = ({
             {enableDateFilter && onDateChange && (
               <div className="relative flex-1 min-w-[140px] md:flex-none md:w-44">
                 <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-300" size={16} />
-                <input type="date" value={selectedDate || ""} onChange={(e) => onDateChange(e.target.value)} className="w-full pl-9 pr-3 py-2.5 bg-black/20 border border-white/10 rounded-xl font-black text-[11px] outline-none text-white uppercase" />
+                <input
+                  type="date"
+                  value={selectedDate || ""}
+                  onChange={(e) => onDateChange(e.target.value)}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    const input = e.currentTarget as HTMLInputElement & { showPicker?: () => void };
+                    try { input.showPicker?.(); } catch {}
+                  }}
+                  className="w-full pl-9 pr-3 py-2.5 bg-black/20 border border-white/10 rounded-xl font-black text-[11px] outline-none text-white uppercase cursor-pointer"
+                />
               </div>
             )}
             {beforeAddContent}
@@ -331,7 +338,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
                 return (
                   <tr key={rowId} className={`hover:bg-slate-50/50 transition-colors ${isSelected ? 'bg-emerald-50/30' : ''}`}>
                     <td className="px-6 py-5 text-center">
-                      {enableSelection && <button onClick={toggleSelectRow(rowId)} className="text-emerald-600">{isSelected ? <CheckSquare size={20}/> : <Square size={20} className="text-slate-200"/>}</button>}
+                      {enableSelection && <button onClick={() => toggleSelectRow(rowId)} className="text-emerald-600">{isSelected ? <CheckSquare size={20}/> : <Square size={20} className="text-slate-200"/>}</button>}
                     </td>
                     {columns.map((col, colIdx) => {
                       const customCell = renderCell ? renderCell(row, col) : undefined;
@@ -369,27 +376,22 @@ const GenericTable: React.FC<GenericTableProps> = ({
         </div>
       )}
       
-      {filteredData.length > ROWS_PER_PAGE && (
-        <div className="flex justify-center items-center gap-6 py-4">
-          {currentPage > 1 ? (
-            <button onClick={() => handlePageChange(currentPage - 1)} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all">
-              <ChevronLeft size={20}/>
-            </button>
-          ) : (
-            <div className="w-[52px]" /> /* Espaciador para mantener el centro */
-          )}
-          
-          <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Página {currentPage} de {totalPages}</span>
-          
-          {currentPage < totalPages ? (
-            <button onClick={() => handlePageChange(currentPage + 1)} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all">
-              <ChevronRight size={20}/>
-            </button>
-          ) : (
-            <div className="w-[52px]" /> /* Espaciador para mantener el centro */
-          )}
-        </div>
-      )}
+      {filteredData.length > ROWS_PER_PAGE && (() => {
+        const totalPages = Math.ceil(filteredData.length / ROWS_PER_PAGE);
+        const isFirst = currentPage <= 1;
+        const isLast = currentPage >= totalPages;
+        return (
+          <div className="flex justify-center items-center gap-6 py-4">
+            {!isFirst ? (
+              <button onClick={() => handlePageChange(currentPage - 1)} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all"><ChevronLeft size={20}/></button>
+            ) : <div className="w-[52px]" aria-hidden="true" />}
+            <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Página {currentPage} de {totalPages}</span>
+            {!isLast ? (
+              <button onClick={() => handlePageChange(currentPage + 1)} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all"><ChevronRight size={20}/></button>
+            ) : <div className="w-[52px]" aria-hidden="true" />}
+          </div>
+        );
+      })()}
     </div>
   );
 };
