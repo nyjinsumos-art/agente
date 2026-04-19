@@ -500,9 +500,9 @@ const App: React.FC = () => {
                     currentPage={currentPage} 
                     onPageChange={setCurrentPage} 
                     beforeDateContent={
-                      <div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[100px] mr-2">
-                        <span className="text-[7px] font-black uppercase tracking-widest opacity-60">Total Día</span>
-                        <span className="text-[10px] font-black">$ {formatCurrency(totalVentasDia)}</span>
+                      <div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[120px] mr-2">
+                        <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Total Día</span>
+                        <span className="text-sm font-black">$ {formatCurrency(totalVentasDia)}</span>
                       </div>
                     }
                     afterAddContent={selectedBudgetIds.length > 0 && (<button onClick={() => { const selectedSales = data.budgets.filter((b: any) => selectedBudgetIds.includes(b.presupuesto_id || b.id)); generateSalesPDF(selectedSales, { companyData: data.empresa?.[0], printOnly: true }); }} className="h-11 px-4 bg-blue-600 text-white rounded-xl flex items-center justify-center gap-2 shadow-xl active:scale-95 transition-all"><Printer size={18} /></button>)} 
@@ -525,9 +525,9 @@ const App: React.FC = () => {
                     currentPage={currentPage} 
                     onPageChange={setCurrentPage} 
                     beforeDateContent={
-                      <div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[100px] mr-2">
-                        <span className="text-[7px] font-black uppercase tracking-widest opacity-60">Total Día</span>
-                        <span className="text-[10px] font-black">$ {formatCurrency(totalPedidosDia)}</span>
+                      <div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[120px] mr-2">
+                        <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Total Día</span>
+                        <span className="text-sm font-black">$ {formatCurrency(totalPedidosDia)}</span>
                       </div>
                     }
                     afterAddContent={selectedOrderIds.length > 0 && (<button onClick={() => { const selectedOrders = data.orders.filter((o: any) => selectedOrderIds.includes(o.id)); generateOrderPDF(selectedOrders, { companyData: data.empresa?.[0], printOnly: true }); }} className="h-11 px-4 bg-blue-600 text-white rounded-xl flex items-center justify-center gap-2 shadow-xl active:scale-95 transition-all"><Printer size={18} /></button>)}
