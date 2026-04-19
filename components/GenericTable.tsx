@@ -91,6 +91,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
       'total': row.total,
       'importetotal': row.total,
       'fecha': row.fecha_modificacion || row.updated_at || row.fecha || row.created_at,
+      'actualizado': row.fecha_modificacion || row.updated_at || row.created_at || '-',
       'estado': row.estado,
       'numero': row.numero || row.presupuesto_id,
       'cliente': row.cliente || row.nombre_comercial || row.razon_social,
@@ -145,7 +146,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
 
   const formatCellValue = useCallback((val: any, colName: string): any => {
     const lowerCol = colName.toLowerCase();
-    if ((lowerCol.includes('fecha') || lowerCol.includes('modificacion') || lowerCol.includes('creacion')) && val && val !== '-') {
+    if ((lowerCol.includes('fecha') || lowerCol.includes('modificacion') || lowerCol.includes('creacion') || lowerCol.includes('actualizado')) && val && val !== '-') {
       try {
         const datePart = String(val).includes(' ') ? String(val).split(' ')[0] : (String(val).includes('T') ? String(val).split('T')[0] : String(val));
         const parts = datePart.split('-');
