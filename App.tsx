@@ -168,18 +168,21 @@ const App: React.FC = () => {
       const isProvider = (table === 'proveedores' || table === 'proveedor');
       const budgetId = payload.presupuesto_id || payload.id;
 
-      // Lógica especial para cambio de nombre de proveedor
+      // CONTROL DE CAMBIO DE NOMBRE DE PROVEEDOR
       if (isProvider && payload.id) {
         const oldProv = data.providers.find((p: any) => String(p.id) === String(payload.id));
-        if (oldProv && oldProv.razon_social !== payload.razon_social) {
-          const affectedArticles = data.articles.filter((a: any) => a.proveedor === oldProv.razon_social);
+        const newName = (payload.razon_social || "").trim();
+        const oldName = (oldProv?.razon_social || "").trim();
+
+        if (oldProv && newName !== oldName) {
+          const affectedArticles = data.articles.filter((a: any) => (a.proveedor || "").trim() === oldName);
           if (affectedArticles.length > 0) {
-            addToast(`Actualizando ${affectedArticles.length} artículos del proveedor...`);
+            addToast(`Sincronizando ${affectedArticles.length} artículos por cambio de razón social...`);
             for (const art of affectedArticles) {
               await safeFetch(`${API_URL}?action=save&table=articulos&admin_id=${session.admin_id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...art, proveedor: payload.razon_social })
+                body: JSON.stringify({ ...art, proveedor: newName })
               });
             }
           }
