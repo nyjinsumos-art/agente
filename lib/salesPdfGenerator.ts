@@ -89,7 +89,9 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setFont('helvetica', 'bold');
     d.setFontSize(11);
     
-    d.text(`NRO CLIENTE: ${String(sale.cliente_id || '0').padStart(4, '0')}`, MARGIN + 5, y + 6.5);
+    // Mostramos el ID del cliente
+    const clienteIdStr = String(sale.cliente_id || '0').padStart(4, '0');
+    d.text(`NRO CLIENTE: ${clienteIdStr}`, MARGIN + 5, y + 6.5);
     d.text(`TEL: ${sale.cliente_tel || sale.telefono || 'S/D'}`, PAGE_WIDTH - MARGIN - 5, y + 6.5, { align: 'right' });
     d.text(`NOMBRE: ${(sale.nombre_comercial || sale.cliente || 'CONSUMIDOR FINAL').toUpperCase()}`, MARGIN + 5, y + 12);
     d.text(`LOCALIDAD: ${(sale.cliente_localidad || sale.localidad || 'S/D').toUpperCase()}`, PAGE_WIDTH - MARGIN - 5, y + 12, { align: 'right' });
@@ -189,14 +191,13 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
 
         const item = itemsList[currentItemIdx];
         if (item) {
-          doc.setFontSize(10.5); // Ajustado para permitir más texto
+          doc.setFontSize(10.5); 
           doc.setFont('helvetica', 'bold');
           doc.setTextColor(TEXT_BLACK);
 
           const desc = String(item.descripcion || '-').toUpperCase();
           const detailLines = doc.splitTextToSize(desc, colWidths[0] - 5);
           
-          // Soporte para hasta 2 líneas de descripción si es necesario
           const yPos = detailLines.length > 1 ? rowY + (rowH / 2) - 0.5 : rowY + (rowH / 2) + 1.5;
           doc.text(detailLines.slice(0, 2), colX[0] + 2.5, yPos);
 
