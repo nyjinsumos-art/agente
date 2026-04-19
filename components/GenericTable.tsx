@@ -146,13 +146,21 @@ const GenericTable: React.FC<GenericTableProps> = ({
 
   const formatCellValue = useCallback((val: any, colName: string): any => {
     const lowerCol = colName.toLowerCase();
+    
+    // Formateo de fechas (Actualizado, Fecha, etc.)
     if ((lowerCol.includes('fecha') || lowerCol.includes('modificacion') || lowerCol.includes('creacion') || lowerCol.includes('actualizado')) && val && val !== '-') {
       try {
-        const datePart = String(val).includes(' ') ? String(val).split(' ')[0] : (String(val).includes('T') ? String(val).split('T')[0] : String(val));
-        const parts = datePart.split('-');
-        if (parts.length === 3) return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
-      } catch (e) { return val; }
+        const dateStr = String(val);
+        // Extraer solo la parte YYYY-MM-DD (soporta ISO T o espacios de MySQL)
+        const match = dateStr.match(/(\d{4})-(\d{2})-(\d{2})/);
+        if (match) {
+          return `${match[3]}/${match[2]}/${match[1]}`;
+        }
+      } catch (e) { 
+        return val; 
+      }
     }
+
     if (lowerCol.includes('total') || lowerCol.includes('precio') || lowerCol.includes('costo') || lowerCol === 'venta') {
       const numVal = Number(val) || 0;
       return `$ ${numVal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
