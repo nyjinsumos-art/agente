@@ -6,6 +6,7 @@ import {
   ChevronRight, ChevronLeft, Search, X, CheckSquare, Square, MinusSquare,
   MoreVertical, Tag, CheckCircle2, ArrowRightCircle
 } from 'lucide-react';
+import CalendarPicker from './CalendarPicker';
 
 interface GenericTableProps {
   title: string;
@@ -151,7 +152,6 @@ const GenericTable: React.FC<GenericTableProps> = ({
     if ((lowerCol.includes('fecha') || lowerCol.includes('modificacion') || lowerCol.includes('creacion') || lowerCol.includes('actualizado')) && val && val !== '-') {
       try {
         const dateStr = String(val);
-        // Extraer solo la parte YYYY-MM-DD (soporta ISO T o espacios de MySQL)
         const match = dateStr.match(/(\d{4})-(\d{2})-(\d{2})/);
         if (match) {
           return `${match[3]}/${match[2]}/${match[1]}`;
@@ -242,18 +242,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
             {beforeDateContent}
             {enableDateFilter && onDateChange && (
               <div className="relative flex-1 min-w-[140px] md:flex-none md:w-44">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-300" size={16} />
-                <input
-                  type="date"
-                  value={selectedDate || ""}
-                  onChange={(e) => onDateChange(e.target.value)}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    const input = e.currentTarget as HTMLInputElement & { showPicker?: () => void };
-                    try { input.showPicker?.(); } catch {}
-                  }}
-                  className="w-full pl-9 pr-3 py-2.5 bg-black/20 border border-white/10 rounded-xl font-black text-[11px] outline-none text-white uppercase cursor-pointer"
-                />
+                <CalendarPicker value={selectedDate || ""} onChange={onDateChange} />
               </div>
             )}
             {beforeAddContent}
