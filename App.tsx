@@ -155,12 +155,10 @@ const App: React.FC = () => {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
       const budgetId = payload.presupuesto_id || payload.id;
       
-      // 1. Si es un presupuesto existente, limpiar rastros en pedidos antes de guardar la nueva versión
       if (isBudget && budgetId) {
         await cleanupOrdersFromBudget(budgetId);
       }
 
-      // 2. Guardar el registro principal (Presupuesto, Artículo, etc.)
       const result = await safeFetch(`${API_URL}?action=save&table=${table}&admin_id=${session.admin_id}`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' }, 
@@ -169,12 +167,10 @@ const App: React.FC = () => {
       
       if (result.error) throw new Error(result.error);
 
-      // 3. Si es un presupuesto válido, actualizar pedidos de compra
       if (isBudget && payload.estado !== 'Anulado' && (payload.tipo === 'Venta' || payload.tipo === 'Presupuesto')) {
         const pId = result.last_id || budgetId;
         const targetDate = payload.fecha || getArgentinaDate();
         
-        // Agrupar ítems por proveedor
         const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
           const qty = Number(item.cantidad);
           if (qty === 0 || isNaN(qty)) return acc;
@@ -201,7 +197,6 @@ const App: React.FC = () => {
             (p.razon_social || "").trim().toUpperCase() === nombreProv
           );
 
-          // Buscar pedido existente para ese proveedor y fecha
           const existingOrder = (data.orders || []).find((o: any) => 
             ((o.proveedor || "").trim().toUpperCase() === nombreProv || (provObj && Number(o.proveedor_id) === Number(provObj.id))) && o.fecha === targetDate
           );
@@ -217,7 +212,6 @@ const App: React.FC = () => {
                 : (Array.isArray(existingOrder.items) ? existingOrder.items : []);
             } catch(e) { currentOrderItems = []; }
             
-            // Filtrar ítems que NO vengan de este presupuesto (ya que los de este presupuesto los estamos re-insertando actualizados)
             const itemsFromOtherSources = currentOrderItems.filter((it: any) => 
               String(it.origin_presupuesto_id) !== String(pId)
             );
@@ -226,11 +220,10 @@ const App: React.FC = () => {
             finalItems = newItemsFromThisBudget;
           }
 
-          // Consolidar ítems (sumar cantidades del mismo artículo)
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
             const sign = Number(it.cantidad) >= 0 ? 'pos' : 'neg';
-            const key = it.articleId ? \`id_\${it.articleId}_\${sign}\` : \`desc_\${it.descripcion.trim().toUpperCase()}_\${sign}\`;
+            const key = it.articleId ? `id_${it.articleId}_${sign}` : `desc_${it.descripcion.trim().toUpperCase()}_${sign}`;
             
             if (mergedItemsMap.has(key)) {
               const existing = mergedItemsMap.get(key);
@@ -239,7 +232,6 @@ const App: React.FC = () => {
               const b2 = (existing.bultos === '' || existing.bultos === null) ? 0 : Number(existing.bultos);
               const sumBultos = b1 + b2;
               existing.bultos = sumBultos !== 0 ? sumBultos : '';
-              // Actualizar costo unitario al más reciente (el que viene del presupuesto actual)
               if (String(it.origin_presupuesto_id) === String(pId)) {
                 existing.costo_unitario = it.costo_unitario;
               }
@@ -254,7 +246,7 @@ const App: React.FC = () => {
 
           if (consolidatedItems.length === 0) {
             if (existingOrder && orderId) {
-              await safeFetch(\`\${API_URL}?action=delete&table=pedidos&id=\${orderId}&admin_id=\${session.admin_id}\`);
+              await safeFetch(`${API_URL}?action=delete&table=pedidos&id=${orderId}&admin_id=${session.admin_id}`);
             }
             continue;
           }
@@ -276,7 +268,7 @@ const App: React.FC = () => {
             proveedor_id: provObj?.id || (existingOrder?.proveedor_id || null)
           };
 
-          await safeFetch(\`\${API_URL}?action=save&table=pedidos&admin_id=\${session.admin_id}\`, {
+          await safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' }, 
             body: JSON.stringify(pedidoData)
@@ -324,7 +316,7 @@ const App: React.FC = () => {
           newVenta = Math.round(val * (1 + margin / 100));
         }
 
-        await safeFetch(\`\${API_URL}?action=save&table=articulos&admin_id=\${session.admin_id}\`, {
+        await safeFetch(`${API_URL}?action=save&table=articulos&admin_id=${session.admin_id}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...art, costo: newCosto, precio_venta: newVenta })
@@ -353,7 +345,7 @@ const App: React.FC = () => {
           if (table === 'presupuestos' || table === 'presupuesto') {
             await cleanupOrdersFromBudget(id);
           }
-          const result = await safeFetch(\`\${API_URL}?action=delete&table=\${table}&id=\${id}&admin_id=\${session.admin_id}\`);
+          const result = await safeFetch(`${API_URL}?action=delete&table=${table}&id=${id}&admin_id=${session.admin_id}`);
           if (result.error) throw new Error(result.error);
           addToast("Eliminado correctamente");
           await syncData();
@@ -385,7 +377,7 @@ const App: React.FC = () => {
               <div className="flex flex-col"><h1 className="text-xs lg:text-sm font-black text-slate-900 truncate max-w-[150px] uppercase leading-none">{session.nombre}</h1><span className="text-[8px] font-black text-emerald-700 uppercase">{session.rol}</span></div>
             </div>
           </div>
-          <div className="flex items-center gap-2"><button onClick={() => syncData()} className={\`p-2 bg-white rounded-xl shadow-sm \${isSyncing ? 'animate-spin' : ''}\`}><RefreshCw size={16} /></button><button onClick={handleLogout} className="p-2 bg-white rounded-xl shadow-sm text-rose-600"><LogOut size={16} /></button></div>
+          <div className="flex items-center gap-2"><button onClick={() => syncData()} className={`p-2 bg-white rounded-xl shadow-sm ${isSyncing ? 'animate-spin' : ''}`}><RefreshCw size={16} /></button><button onClick={handleLogout} className="p-2 bg-white rounded-xl shadow-sm text-rose-600"><LogOut size={16} /></button></div>
         </header>
 
         <div className="flex-1 overflow-y-auto p-2 lg:p-6 pb-24 lg:pb-6 scrollbar-hide">
@@ -525,7 +517,7 @@ const App: React.FC = () => {
 
       <div className="fixed bottom-24 lg:bottom-8 right-4 lg:right-8 z-[1000] flex flex-col gap-2">
         {toasts.map(t => (
-          <div key={t.id} className={\`px-6 py-3 rounded-2xl shadow-2xl text-white font-black text-xs uppercase tracking-widest animate-m3-sheet \${t.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'}\`}>
+          <div key={t.id} className={`px-6 py-3 rounded-2xl shadow-2xl text-white font-black text-xs uppercase tracking-widest animate-m3-sheet ${t.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'}`}>
             {t.message}
           </div>
         ))}
