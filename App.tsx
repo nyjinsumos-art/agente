@@ -125,7 +125,7 @@ const App: React.FC = () => {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
       const budgetId = payload.presupuesto_id || payload.id;
       
-      // 1. Guardar el presupuesto primero para obtener el ID final
+      // 1. Guardar el presupuesto primero
       const result = await safeFetch(`${API_URL}?action=save&table=${table}&admin_id=${session.admin_id}`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' }, 
@@ -135,26 +135,25 @@ const App: React.FC = () => {
       if (result.error) throw new Error(result.error);
       const pId = String(result.last_id || budgetId);
 
-      // 2. Si es presupuesto, sincronizar pedidos de forma atómica
+      // 2. Sincronización de Pedidos
       if (isBudget) {
-        // Trabajamos sobre una copia local de pedidos para evitar problemas de estado asíncrono
+        const targetDate = payload.fecha || getArgentinaDate();
+        
+        // A. Obtener copia de todos los pedidos actuales
         let localOrders = [...data.orders].map(o => {
           let items = [];
           try { items = typeof o.items === 'string' ? JSON.parse(o.items) : (Array.isArray(o.items) ? o.items : []); } catch(e) {}
           return { ...o, items };
         });
 
-        // A. Limpiar rastro del presupuesto en TODOS los pedidos locales
+        // B. Limpiar rastro del presupuesto actual en TODOS los pedidos locales
         localOrders = localOrders.map(order => ({
           ...order,
           items: order.items.filter((it: any) => String(it.origin_presupuesto_id) !== pId)
         }));
 
-        // B. Si el presupuesto no está anulado, agregar los nuevos ítems a los pedidos correspondientes
+        // C. Si el presupuesto es válido, agrupar sus ítems por proveedor
         if (payload.estado !== 'Anulado' && (payload.tipo === 'Venta' || payload.tipo === 'Presupuesto')) {
-          const targetDate = payload.fecha || getArgentinaDate();
-          
-          // Agrupar ítems del presupuesto por proveedor
           const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
             const qty = Number(item.cantidad);
             if (qty === 0 || isNaN(qty)) return acc;
@@ -169,6 +168,7 @@ const App: React.FC = () => {
             return acc;
           }, {});
 
+          // D. Integrar los nuevos ítems en los pedidos locales
           for (const nombreProv in itemsByProvider) {
             const newItems = itemsByProvider[nombreProv];
             const provObj = data.providers.find((p: any) => (p.razon_social || "").trim().toUpperCase() === nombreProv);
@@ -178,7 +178,6 @@ const App: React.FC = () => {
             );
 
             if (orderIdx === -1) {
-              // Crear nuevo pedido en la copia local
               localOrders.push({
                 id: null,
                 admin_id: session.admin_id,
@@ -187,48 +186,50 @@ const App: React.FC = () => {
                 fecha: targetDate,
                 estado: 'A Pagar',
                 items: newItems,
-                total: 0
+                total: 0,
+                proveedor_direccion: provObj?.direccion || "",
+                proveedor_telefono: provObj?.telefono || "",
+                proveedor_localidad: provObj?.localidad || ""
               });
-              orderIdx = localOrders.length - 1;
             } else {
-              // Agregar a pedido existente en la copia local
               localOrders[orderIdx].items = [...localOrders[orderIdx].items, ...newItems];
             }
-
-            // Consolidar ítems dentro del pedido (sumar cantidades del mismo artículo)
-            const mergedMap = new Map();
-            localOrders[orderIdx].items.forEach((it: any) => {
-              const sign = Number(it.cantidad) >= 0 ? 'pos' : 'neg';
-              const key = it.articleId ? `id_${it.articleId}_${sign}` : `desc_${it.descripcion.trim().toUpperCase()}_${sign}`;
-              if (mergedMap.has(key)) {
-                const ex = mergedMap.get(key);
-                ex.cantidad = Number(ex.cantidad) + Number(it.cantidad);
-                const b1 = (it.bultos === '' || it.bultos === null) ? 0 : Number(it.bultos);
-                const b2 = (ex.bultos === '' || ex.bultos === null) ? 0 : Number(ex.bultos);
-                ex.bultos = (b1 + b2) || '';
-                if (String(it.origin_presupuesto_id) === pId) ex.costo_unitario = it.costo_unitario;
-                ex.total_costo = Math.round(ex.cantidad * Number(ex.costo_unitario) * 100) / 100;
-              } else {
-                mergedMap.set(key, { ...it, total_costo: Math.round(Number(it.cantidad) * Number(it.costo_unitario) * 100) / 100 });
-              }
-            });
-            localOrders[orderIdx].items = Array.from(mergedMap.values()).filter(it => Number(it.cantidad) !== 0);
-            localOrders[orderIdx].total = Math.round(localOrders[orderIdx].items.reduce((s: number, i: any) => s + (Number(i.total_costo) || 0), 0) * 100) / 100;
           }
         }
 
-        // C. Impactar cambios en la base de datos (Guardar o Eliminar según corresponda)
+        // E. Consolidar y Guardar/Eliminar en la DB
         for (const order of localOrders) {
-          const hasItemsFromThisBudget = order.items.some((it: any) => String(it.origin_presupuesto_id) === pId);
-          // Solo procesamos pedidos que fueron afectados por este presupuesto o que quedaron vacíos
-          if (order.items.length === 0) {
+          // Consolidar ítems (sumar cantidades del mismo artículo)
+          const mergedMap = new Map();
+          order.items.forEach((it: any) => {
+            const sign = Number(it.cantidad) >= 0 ? 'pos' : 'neg';
+            const key = it.articleId ? `id_${it.articleId}_${sign}` : `desc_${it.descripcion.trim().toUpperCase()}_${sign}`;
+            if (mergedMap.has(key)) {
+              const ex = mergedMap.get(key);
+              ex.cantidad = Number(ex.cantidad) + Number(it.cantidad);
+              const b1 = (it.bultos === '' || it.bultos === null) ? 0 : Number(it.bultos);
+              const b2 = (ex.bultos === '' || ex.bultos === null) ? 0 : Number(ex.bultos);
+              const sumBultos = b1 + b2;
+              ex.bultos = sumBultos !== 0 ? sumBultos : '';
+              if (String(it.origin_presupuesto_id) === pId) ex.costo_unitario = it.costo_unitario;
+              ex.total_costo = Math.round(ex.cantidad * Number(ex.costo_unitario) * 100) / 100;
+            } else {
+              mergedMap.set(key, { ...it, total_costo: Math.round(Number(it.cantidad) * Number(it.costo_unitario) * 100) / 100 });
+            }
+          });
+
+          const finalItems = Array.from(mergedMap.values()).filter(it => Number(it.cantidad) !== 0);
+          const finalTotal = Math.round(finalItems.reduce((s: number, i: any) => s + (Number(i.total_costo) || 0), 0) * 100) / 100;
+
+          if (finalItems.length === 0) {
+            // Si el pedido quedó vacío y tiene ID, se borra
             if (order.id) await safeFetch(`${API_URL}?action=delete&table=pedidos&id=${order.id}&admin_id=${session.admin_id}`);
           } else {
-            // Solo guardamos si el pedido es nuevo o si contenía/contiene algo de este presupuesto
+            // Si el pedido tiene ítems, se guarda/actualiza
             await safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(order)
+              body: JSON.stringify({ ...order, items: finalItems, total: finalTotal })
             });
           }
         }
