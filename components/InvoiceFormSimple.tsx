@@ -194,10 +194,16 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
     const selectedArt = articles.find(a => String(a.id) === selection.id);
     const targetDesc = isManual ? 'CARGA MANUAL...' : (selectedArt?.descripcion || '').trim().toUpperCase();
 
-    const existingIdx = (newQty > 0 && newPrice > 0) ? items.findIndex(it => {
+    // Un ítem con cantidad negativa se trata como DEVOLUCIÓN y siempre se agrega
+    // como línea nueva, nunca se suma a una línea positiva ya cargada.
+    // Solo se agrupan líneas del mismo artículo cuando AMBAS tienen el mismo signo
+    // y precio > 0 (las de precio 0 siempre son líneas independientes / bonificaciones).
+    const existingIdx = (newQty !== 0 && newPrice > 0) ? items.findIndex(it => {
       const isSame = (!isManual && it.articleId && String(it.articleId) === String(selection.id)) ||
                      (String(it.descripcion).trim().toUpperCase() === targetDesc);
-      return isSame && Number(it.cantidad) > 0 && Number(it.precioUnitario) > 0;
+      const existingQty = Number(it.cantidad);
+      const sameSign = (existingQty > 0 && newQty > 0) || (existingQty < 0 && newQty < 0);
+      return isSame && sameSign && Number(it.precioUnitario) > 0;
     }) : -1;
 
     if (existingIdx > -1) {
@@ -277,19 +283,7 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
              </div>
              <div className="space-y-1">
                 <label className="text-[10px] font-black text-slate-400 uppercase">Fecha</label>
-                <input
-                  type="date"
-                  value={formData.fecha}
-                  onChange={e => { setFormData({...formData, fecha: e.target.value}); setIsDirty(true); }}
-                  onMouseDown={e => e.stopPropagation()}
-                  onClick={e => {
-                    if (isLocked) return;
-                    const input = e.currentTarget as HTMLInputElement & { showPicker?: () => void };
-                    try { input.showPicker?.(); } catch {}
-                  }}
-                  disabled={isLocked}
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-black text-[10px] cursor-pointer"
-                />
+                <input type="date" value={formData.fecha} onChange={e => { setFormData({...formData, fecha: e.target.value}); setIsDirty(true); }} disabled={isLocked} className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-black text-[10px]" />
              </div>
              <div className="space-y-1">
                 <label className="text-[10px] font-black text-slate-400 uppercase">Pago</label>
