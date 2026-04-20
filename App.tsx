@@ -171,18 +171,24 @@ const App: React.FC = () => {
         const pId = result.last_id || budgetId;
         const targetDate = payload.fecha || getArgentinaDate();
         
+        // Agrupar ítems por proveedor REAL (consultando la base de artículos)
         const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
           const qty = Number(item.cantidad);
           if (qty === 0 || isNaN(qty)) return acc;
 
-          const nombreProv = (item.proveedor || "Sin Proveedor").trim().toUpperCase();
+          // Buscamos el artículo en la lista maestra para tener el proveedor y costo real actual
+          const art = data.articles.find((a: any) => String(a.id) === String(item.articleId));
+          
+          // Priorizamos el proveedor del artículo maestro sobre el que viene en el JSON del presupuesto
+          const nombreProv = (art?.proveedor || item.proveedor || "Sin Proveedor").trim().toUpperCase();
+          
           if (!acc[nombreProv]) acc[nombreProv] = [];
           
-          const art = data.articles.find((a: any) => String(a.id) === String(item.articleId));
           const costoReal = Number(art?.costo || item.costo_unitario || 0);
 
           acc[nombreProv].push({ 
             ...item, 
+            proveedor: art?.proveedor || item.proveedor || "Sin Proveedor",
             origin_presupuesto_id: String(pId),
             costo_unitario: costoReal,
             total_costo: Math.round(qty * costoReal * 100) / 100
