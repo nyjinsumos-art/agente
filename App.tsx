@@ -170,7 +170,7 @@ const App: React.FC = () => {
         
         const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
           const qty = Number(item.cantidad);
-          if (!qty || isNaN(qty)) return acc;
+          if (qty === 0 || isNaN(qty)) return acc;
 
           const nombreProv = item.proveedor || "Sin Proveedor";
           if (!acc[nombreProv]) acc[nombreProv] = [];
@@ -190,14 +190,10 @@ const App: React.FC = () => {
         for (const nombreProv in itemsByProvider) {
           const newItemsFromThisBudget = itemsByProvider[nombreProv];
           
-          // Búsqueda robusta del proveedor: por nombre exacto o parcial si hubo edición
           const provObj = data.providers.find((p: any) => 
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
 
-          // Si no encontramos el proveedor por nombre (porque se editó), intentamos buscarlo en los artículos
-          // para ver si el artículo tiene un ID de proveedor (aunque el esquema actual usa nombres)
-          
           const existingOrder = (data.orders || []).find((o: any) => 
             (o.proveedor === nombreProv || (provObj && o.proveedor_id === provObj.id)) && o.fecha === targetDate
           );
@@ -222,21 +218,26 @@ const App: React.FC = () => {
 
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
-            const key = it.articleId ? `id_${it.articleId}` : `desc_${it.descripcion.trim().toUpperCase()}`;
+            // Clave de consolidación que incluye el signo para evitar mezclar devoluciones con ventas normales
+            const sign = Number(it.cantidad) >= 0 ? 'pos' : 'neg';
+            const key = it.articleId ? `id_${it.articleId}_${sign}` : `desc_${it.descripcion.trim().toUpperCase()}_${sign}`;
+            
             if (mergedItemsMap.has(key)) {
               const existing = mergedItemsMap.get(key);
               existing.cantidad = Number(existing.cantidad) + Number(it.cantidad);
               const b1 = (it.bultos === '' || it.bultos === null) ? 0 : Number(it.bultos);
               const b2 = (existing.bultos === '' || existing.bultos === null) ? 0 : Number(existing.bultos);
               const sumBultos = b1 + b2;
-              existing.bultos = sumBultos > 0 ? sumBultos : '';
+              existing.bultos = sumBultos !== 0 ? sumBultos : '';
               existing.total_costo = Math.round(existing.cantidad * Number(existing.costo_unitario) * 100) / 100;
             } else {
               mergedItemsMap.set(key, { ...it });
             }
           });
+
+          // Permitimos ítems negativos (devoluciones) pero no ítems con cantidad 0
           const consolidatedItems = Array.from(mergedItemsMap.values())
-            .filter((it: any) => Number(it.cantidad) > 0);
+            .filter((it: any) => Number(it.cantidad) !== 0);
 
           if (consolidatedItems.length === 0) {
             if (existingOrder && orderId) {
@@ -346,8 +347,9 @@ const App: React.FC = () => {
         } catch (e: any) {
           addToast(e.message, "error");
         } finally {
-          setIsSyncing(false);
+          setIsSyncing(true);
           setConfirmModal(null);
+          await syncData();
         }
       }
     });
