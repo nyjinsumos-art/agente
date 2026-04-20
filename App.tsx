@@ -118,16 +118,15 @@ const App: React.FC = () => {
 
   useEffect(() => { if (session?.admin_id) syncData(); }, [session, syncData]);
 
-  const cleanupOrdersFromBudget = async (budgetId: any, specificDate: string | null = null) => {
+  const cleanupOrdersFromBudget = async (budgetId: any) => {
     if (!session?.admin_id) return;
     const targetId = String(budgetId);
     
+    // Buscamos en todos los pedidos, no solo los de hoy, por si se cambió la fecha del presupuesto
     const ordersToProcess = data.orders.filter((o: any) => {
       let items = [];
       try { items = typeof o.items === 'string' ? JSON.parse(o.items) : (Array.isArray(o.items) ? o.items : []); } catch(e) {}
-      const hasItems = items.some((it: any) => String(it.origin_presupuesto_id) === targetId);
-      const matchesDate = specificDate ? o.fecha === specificDate : true;
-      return hasItems && matchesDate;
+      return items.some((it: any) => String(it.origin_presupuesto_id) === targetId);
     });
 
     for (const order of ordersToProcess) {
@@ -155,6 +154,7 @@ const App: React.FC = () => {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
       const budgetId = payload.presupuesto_id || payload.id;
       
+      // 1. Si es un presupuesto existente, limpiamos su rastro de los pedidos antes de guardar lo nuevo
       if (isBudget && budgetId) {
         await cleanupOrdersFromBudget(budgetId);
       }
@@ -167,19 +167,17 @@ const App: React.FC = () => {
       
       if (result.error) throw new Error(result.error);
 
+      // 2. Si es presupuesto y no está anulado, procesamos la vinculación con pedidos
       if (isBudget && payload.estado !== 'Anulado' && (payload.tipo === 'Venta' || payload.tipo === 'Presupuesto')) {
         const pId = result.last_id || budgetId;
         const targetDate = payload.fecha || getArgentinaDate();
         
-        // Agrupar ítems por proveedor REAL (consultando la base de artículos)
+        // Agrupar ítems por proveedor REAL
         const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
           const qty = Number(item.cantidad);
           if (qty === 0 || isNaN(qty)) return acc;
 
-          // Buscamos el artículo en la lista maestra para tener el proveedor y costo real actual
           const art = data.articles.find((a: any) => String(a.id) === String(item.articleId));
-          
-          // Priorizamos el proveedor del artículo maestro sobre el que viene en el JSON del presupuesto
           const nombreProv = (art?.proveedor || item.proveedor || "Sin Proveedor").trim().toUpperCase();
           
           if (!acc[nombreProv]) acc[nombreProv] = [];
@@ -189,7 +187,7 @@ const App: React.FC = () => {
           acc[nombreProv].push({ 
             ...item, 
             proveedor: art?.proveedor || item.proveedor || "Sin Proveedor",
-            origin_presupuesto_id: String(pId),
+            origin_presupuesto_id: String(pId), // Marca crítica para futuras ediciones
             costo_unitario: costoReal,
             total_costo: Math.round(qty * costoReal * 100) / 100
           });
@@ -203,6 +201,7 @@ const App: React.FC = () => {
             (p.razon_social || "").trim().toUpperCase() === nombreProv
           );
 
+          // Buscamos si ya existe un pedido para este proveedor en esta fecha
           const existingOrder = (data.orders || []).find((o: any) => 
             ((o.proveedor || "").trim().toUpperCase() === nombreProv || (provObj && Number(o.proveedor_id) === Number(provObj.id))) && o.fecha === targetDate
           );
@@ -218,6 +217,7 @@ const App: React.FC = () => {
                 : (Array.isArray(existingOrder.items) ? existingOrder.items : []);
             } catch(e) { currentOrderItems = []; }
             
+            // Filtramos cualquier ítem que pudiera haber quedado de este mismo presupuesto (doble seguridad)
             const itemsFromOtherSources = currentOrderItems.filter((it: any) => 
               String(it.origin_presupuesto_id) !== String(pId)
             );
@@ -226,6 +226,7 @@ const App: React.FC = () => {
             finalItems = newItemsFromThisBudget;
           }
 
+          // Consolidar ítems del mismo artículo dentro del pedido
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
             const sign = Number(it.cantidad) >= 0 ? 'pos' : 'neg';
@@ -238,6 +239,8 @@ const App: React.FC = () => {
               const b2 = (existing.bultos === '' || existing.bultos === null) ? 0 : Number(existing.bultos);
               const sumBultos = b1 + b2;
               existing.bultos = sumBultos !== 0 ? sumBultos : '';
+              
+              // Si el ítem viene del presupuesto actual, actualizamos el costo al más reciente
               if (String(it.origin_presupuesto_id) === String(pId)) {
                 existing.costo_unitario = it.costo_unitario;
               }
