@@ -137,6 +137,15 @@ const App: React.FC = () => {
       const isArticle = (table === 'articulos' || table === 'articulo');
       const budgetId = payload.presupuesto_id || payload.id;
       
+      // Detectar fecha original si es un presupuesto existente
+      let oldDate = null;
+      if (isBudget && budgetId) {
+        const oldBudget = data.budgets.find((b: any) => String(b.presupuesto_id || b.id) === String(budgetId));
+        if (oldBudget && oldBudget.fecha) {
+          oldDate = String(oldBudget.fecha).split(' ')[0];
+        }
+      }
+
       const finalPayload = { ...payload, admin_id: session.admin_id };
       if (isArticle) {
         finalPayload.fecha_modificacion = getArgentinaDateTime();
@@ -152,87 +161,104 @@ const App: React.FC = () => {
       const pId = String(result.last_id || budgetId);
 
       if (isBudget) {
-        const targetDate = payload.fecha || getArgentinaDate();
-        // Usar los datos actuales mas el payload nuevo para asegurar integridad sin recarga total
-        const budgetsForDate = (data.budgets || [])
-          .map(b => String(b.presupuesto_id || b.id) === pId ? { ...b, ...payload, presupuesto_id: pId } : b)
-          .filter(b => String(b.fecha).split(' ')[0] === targetDate && b.estado !== 'Anulado');
+        const newDate = payload.fecha || getArgentinaDate();
 
-        const budgetItemsByProv = new Map<string, any[]>();
-        budgetsForDate.forEach(b => {
-          const bItems = Array.isArray(b.items) ? b.items : JSON.parse(b.items || '[]');
-          bItems.forEach((it: any) => {
-            const art = data.articles.find((a: any) => String(a.id) === String(it.articleId));
-            const prov = (art?.proveedor || it.proveedor || "Sin Proveedor").trim().toUpperCase();
-            if (!budgetItemsByProv.has(prov)) budgetItemsByProv.set(prov, []);
-            budgetItemsByProv.get(prov)?.push({ 
-              ...it, 
-              costo_unitario: Number(art?.costo || it.costo_unitario || it.precioUnitario || 0),
-              origin_budgetId: String(b.presupuesto_id || b.id)
+        // Función interna para sincronizar pedidos por fecha
+        const syncOrdersForSpecificDate = async (targetDate: string) => {
+          // Proyectamos los presupuestos: los actuales, pero reemplazando/añadiendo el que estamos guardando
+          let budgetList = [...(data.budgets || [])];
+          const idx = budgetList.findIndex(b => String(b.presupuesto_id || b.id) === pId);
+          if (idx > -1) {
+            budgetList[idx] = { ...budgetList[idx], ...payload, presupuesto_id: pId };
+          } else {
+            budgetList.push({ ...payload, presupuesto_id: pId });
+          }
+
+          // Filtramos solo los presupuestos activos de esa fecha
+          const budgetsForDate = budgetList.filter(b => String(b.fecha).split(' ')[0] === targetDate && b.estado !== 'Anulado');
+
+          const budgetItemsByProv = new Map<string, any[]>();
+          budgetsForDate.forEach(b => {
+            const bItems = Array.isArray(b.items) ? b.items : JSON.parse(b.items || '[]');
+            bItems.forEach((it: any) => {
+              const art = data.articles.find((a: any) => String(a.id) === String(it.articleId));
+              const prov = (art?.proveedor || it.proveedor || "Sin Proveedor").trim().toUpperCase();
+              if (!budgetItemsByProv.has(prov)) budgetItemsByProv.set(prov, []);
+              budgetItemsByProv.get(prov)?.push({ 
+                ...it, 
+                costo_unitario: Number(art?.costo || it.costo_unitario || it.precioUnitario || 0),
+                origin_budgetId: String(b.presupuesto_id || b.id)
+              });
             });
           });
-        });
 
-        const ordersForDate = (data.orders || []).filter((o: any) => String(o.fecha).split(' ')[0] === targetDate);
-        const allProviders = new Set([...budgetItemsByProv.keys(), ...ordersForDate.map(o => (o.proveedor || "").trim().toUpperCase())]);
+          const ordersForDate = (data.orders || []).filter((o: any) => String(o.fecha).split(' ')[0] === targetDate);
+          const allProviders = new Set([...budgetItemsByProv.keys(), ...ordersForDate.map(o => (o.proveedor || "").trim().toUpperCase())]);
 
-        const savePromises = [];
-        for (const provName of allProviders) {
-          const existingOrder = ordersForDate.find(o => (o.proveedor || "").trim().toUpperCase() === provName);
-          let manualItems: any[] = [];
-          
-          if (existingOrder) {
-            const oItems = Array.isArray(existingOrder.items) ? existingOrder.items : JSON.parse(existingOrder.items || '[]');
-            // Solo conservamos lo que NO vino de un presupuesto automáticamente (marcados con isManual en el formulario de pedidos)
-            manualItems = oItems.filter((it: any) => it.isManual);
-          }
-
-          const budgetItems = budgetItemsByProv.get(provName) || [];
-          const mergedMap = new Map();
-          budgetItems.forEach(it => {
-            const artIdStr = it.articleId ? String(it.articleId) : null;
-            const key = artIdStr ? `id_${artIdStr}` : `desc_${it.descripcion.trim().toUpperCase()}`;
-            if (mergedMap.has(key)) {
-              const ex = mergedMap.get(key);
-              ex.cantidad = Number(ex.cantidad) + Number(it.cantidad);
-              const b1 = (it.bultos === '' || it.bultos === null) ? 0 : Number(it.bultos);
-              const b2 = (ex.bultos === '' || ex.bultos === null) ? 0 : Number(ex.bultos);
-              ex.bultos = (b1 + b2) || '';
-              ex.total_costo = Math.round(ex.cantidad * Number(ex.costo_unitario) * 100) / 100;
-            } else {
-              mergedMap.set(key, { ...it, cantidad: Number(it.cantidad), total_costo: Math.round(Number(it.cantidad) * Number(it.costo_unitario) * 100) / 100 });
+          const savePromises = [];
+          for (const provName of allProviders) {
+            const existingOrder = ordersForDate.find(o => (o.proveedor || "").trim().toUpperCase() === provName);
+            let manualItems: any[] = [];
+            
+            if (existingOrder) {
+              const oItems = Array.isArray(existingOrder.items) ? existingOrder.items : JSON.parse(existingOrder.items || '[]');
+              manualItems = oItems.filter((it: any) => it.isManual);
             }
-          });
 
-          // Unificar ítems automáticos con los manuales cargados previamente
-          const finalItems = [...Array.from(mergedMap.values()).filter(it => Number(it.cantidad) !== 0), ...manualItems];
-          const finalTotal = Math.round(finalItems.reduce((s, i) => s + (Number(i.total_costo) || 0), 0) * 100) / 100;
+            const budgetItems = budgetItemsByProv.get(provName) || [];
+            const mergedMap = new Map();
+            budgetItems.forEach(it => {
+              const artIdStr = it.articleId ? String(it.articleId) : null;
+              const key = artIdStr ? `id_${artIdStr}` : `desc_${it.descripcion.trim().toUpperCase()}`;
+              if (mergedMap.has(key)) {
+                const ex = mergedMap.get(key);
+                ex.cantidad = Number(ex.cantidad) + Number(it.cantidad);
+                const b1 = (it.bultos === '' || it.bultos === null) ? 0 : Number(it.bultos);
+                const b2 = (ex.bultos === '' || ex.bultos === null) ? 0 : Number(ex.bultos);
+                ex.bultos = (b1 + b2) || '';
+                ex.total_costo = Math.round(ex.cantidad * Number(ex.costo_unitario) * 100) / 100;
+              } else {
+                mergedMap.set(key, { ...it, cantidad: Number(it.cantidad), total_costo: Math.round(Number(it.cantidad) * Number(it.costo_unitario) * 100) / 100 });
+              }
+            });
 
-          if (finalItems.length === 0) {
-            if (existingOrder) savePromises.push(safeFetch(`${API_URL}?action=delete&table=pedidos&id=${existingOrder.id}&admin_id=${session.admin_id}`));
-          } else {
-            const provObj = data.providers.find((p: any) => (p.razon_social || "").trim().toUpperCase() === provName);
-            const orderPayload = {
-              id: existingOrder?.id || null,
-              admin_id: session.admin_id,
-              proveedor: provObj ? provObj.razon_social : provName,
-              proveedor_id: provObj?.id || null,
-              fecha: targetDate,
-              estado: existingOrder?.estado || 'A Pagar',
-              items: finalItems,
-              total: finalTotal,
-              proveedor_direccion: provObj?.direccion || existingOrder?.proveedor_direccion || "",
-              proveedor_telefono: provObj?.telefono || existingOrder?.proveedor_telefono || "",
-              proveedor_localidad: provObj?.localidad || existingOrder?.proveedor_localidad || ""
-            };
-            savePromises.push(safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(orderPayload)
-            }));
+            const finalItems = [...Array.from(mergedMap.values()).filter(it => Number(it.cantidad) !== 0), ...manualItems];
+            const finalTotal = Math.round(finalItems.reduce((s, i) => s + (Number(i.total_costo) || 0), 0) * 100) / 100;
+
+            if (finalItems.length === 0) {
+              if (existingOrder) savePromises.push(safeFetch(`${API_URL}?action=delete&table=pedidos&id=${existingOrder.id}&admin_id=${session.admin_id}`));
+            } else {
+              const provObj = data.providers.find((p: any) => (p.razon_social || "").trim().toUpperCase() === provName);
+              const orderPayload = {
+                id: existingOrder?.id || null,
+                admin_id: session.admin_id,
+                proveedor: provObj ? provObj.razon_social : provName,
+                proveedor_id: provObj?.id || null,
+                fecha: targetDate,
+                estado: existingOrder?.estado || 'A Pagar',
+                items: finalItems,
+                total: finalTotal,
+                proveedor_direccion: provObj?.direccion || existingOrder?.proveedor_direccion || "",
+                proveedor_telefono: provObj?.telefono || existingOrder?.proveedor_telefono || "",
+                proveedor_localidad: provObj?.localidad || existingOrder?.proveedor_localidad || ""
+              };
+              savePromises.push(safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify(orderPayload)
+              }));
+            }
           }
+          await Promise.all(savePromises);
+        };
+
+        // Sincronizamos la nueva fecha
+        await syncOrdersForSpecificDate(newDate);
+        
+        // Si la fecha cambió, sincronizamos también la fecha vieja para remover los items
+        if (oldDate && oldDate !== newDate) {
+          await syncOrdersForSpecificDate(oldDate);
         }
-        await Promise.all(savePromises);
       }
 
       setIsCreating(false); 
