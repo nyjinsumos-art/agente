@@ -138,7 +138,6 @@ const App: React.FC = () => {
       const budgetId = payload.presupuesto_id || payload.id;
       
       const finalPayload = { ...payload, admin_id: session.admin_id };
-      // Forzamos la fecha de modificación actual al guardar un artículo
       if (isArticle) {
         finalPayload.fecha_modificacion = getArgentinaDateTime();
       }
@@ -154,7 +153,8 @@ const App: React.FC = () => {
 
       if (isBudget) {
         const targetDate = payload.fecha || getArgentinaDate();
-        const budgetsForDate = data.budgets
+        // Usar los datos actuales mas el payload nuevo para asegurar integridad sin recarga total
+        const budgetsForDate = (data.budgets || [])
           .map(b => String(b.presupuesto_id || b.id) === pId ? { ...b, ...payload, presupuesto_id: pId } : b)
           .filter(b => String(b.fecha).split(' ')[0] === targetDate && b.estado !== 'Anulado');
 
@@ -167,20 +167,23 @@ const App: React.FC = () => {
             if (!budgetItemsByProv.has(prov)) budgetItemsByProv.set(prov, []);
             budgetItemsByProv.get(prov)?.push({ 
               ...it, 
-              costo_unitario: Number(art?.costo || it.costo_unitario || it.precioUnitario || 0) 
+              costo_unitario: Number(art?.costo || it.costo_unitario || it.precioUnitario || 0),
+              origin_budgetId: String(b.presupuesto_id || b.id)
             });
           });
         });
 
-        const ordersForDate = data.orders.filter((o: any) => String(o.fecha).split(' ')[0] === targetDate);
+        const ordersForDate = (data.orders || []).filter((o: any) => String(o.fecha).split(' ')[0] === targetDate);
         const allProviders = new Set([...budgetItemsByProv.keys(), ...ordersForDate.map(o => (o.proveedor || "").trim().toUpperCase())]);
 
         const savePromises = [];
         for (const provName of allProviders) {
           const existingOrder = ordersForDate.find(o => (o.proveedor || "").trim().toUpperCase() === provName);
           let manualItems: any[] = [];
+          
           if (existingOrder) {
             const oItems = Array.isArray(existingOrder.items) ? existingOrder.items : JSON.parse(existingOrder.items || '[]');
+            // Solo conservamos lo que NO vino de un presupuesto automáticamente (marcados con isManual en el formulario de pedidos)
             manualItems = oItems.filter((it: any) => it.isManual);
           }
 
@@ -201,6 +204,7 @@ const App: React.FC = () => {
             }
           });
 
+          // Unificar ítems automáticos con los manuales cargados previamente
           const finalItems = [...Array.from(mergedMap.values()).filter(it => Number(it.cantidad) !== 0), ...manualItems];
           const finalTotal = Math.round(finalItems.reduce((s, i) => s + (Number(i.total_costo) || 0), 0) * 100) / 100;
 
@@ -311,7 +315,7 @@ const App: React.FC = () => {
           const result = await safeFetch(`${API_URL}?action=delete&table=${table}&id=${id}&admin_id=${session.admin_id}`);
           if (result.error) throw new Error(result.error);
           addToast("Eliminado correctamente");
-          await syncData(); // Sincronizamos inmediatamente después de borrar
+          await syncData();
         } catch (e: any) { 
           addToast(e.message, "error"); 
         } finally { 

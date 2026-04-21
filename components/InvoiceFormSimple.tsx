@@ -32,6 +32,7 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
   
   const clientSearchRef = useRef<HTMLDivElement>(null);
   const productSearchRef = useRef<HTMLDivElement>(null);
+  const isProcessActive = useRef(false);
 
   const [formData, setFormData] = useState({
     presupuesto_id: null as number | null,
@@ -97,7 +98,6 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
         loadedItems = typeof initialData.items === 'string' ? JSON.parse(initialData.items) : (Array.isArray(initialData.items) ? initialData.items : []);
       } catch (e) { loadedItems = []; }
       
-      // Enriquecer items cargados con proveedor si falta
       const enriched = loadedItems.map((it: any) => {
         if (!it.proveedor && it.articleId) {
           const art = articles.find((a: any) => String(a.id) === String(it.articleId));
@@ -194,10 +194,6 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
     const selectedArt = articles.find(a => String(a.id) === selection.id);
     const targetDesc = isManual ? 'CARGA MANUAL...' : (selectedArt?.descripcion || '').trim().toUpperCase();
 
-    // Un ítem con cantidad negativa se trata como DEVOLUCIÓN y siempre se agrega
-    // como línea nueva, nunca se suma a una línea positiva ya cargada.
-    // Solo se agrupan líneas del mismo artículo cuando AMBAS tienen el mismo signo
-    // y precio > 0 (las de precio 0 siempre son líneas independientes / bonificaciones).
     const existingIdx = (newQty !== 0 && newPrice > 0) ? items.findIndex(it => {
       const isSame = (!isManual && it.articleId && String(it.articleId) === String(selection.id)) ||
                      (String(it.descripcion).trim().toUpperCase() === targetDesc);
@@ -235,15 +231,25 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
   };
 
   const handleSimpleSave = async (finalStatus?: string) => {
-    if (isSaving || items.length === 0) return;
-    const statusToSave = finalStatus || formData.estado;
+    if (isSaving || items.length === 0 || isProcessActive.current) return;
+    
+    isProcessActive.current = true;
     setIsSaving(true);
+    
+    const statusToSave = finalStatus || formData.estado;
     try {
-      const payload = { ...formData, estado: statusToSave, items, total: Number(totalFinal.toFixed(2)), cliente: (formData.cliente || clientSearch).trim() };
+      const payload = { 
+        ...formData, 
+        estado: statusToSave, 
+        items, 
+        total: Number(totalFinal.toFixed(2)), 
+        cliente: (formData.cliente || clientSearch).trim() 
+      };
       await onSave(payload);
       setIsDirty(false);
     } catch (e) { 
       console.error(e); 
+      isProcessActive.current = false;
       setIsSaving(false); 
     }
   };
@@ -404,7 +410,11 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
                 </div>
             </div>
 
-            <button onClick={() => handleSimpleSave()} disabled={items.length === 0 || isSaving || (!isDirty && !isLocked)} className="w-full md:w-auto md:px-14 py-5 bg-slate-900 text-emerald-400 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-50">
+            <button 
+              onClick={() => handleSimpleSave()} 
+              disabled={items.length === 0 || isSaving || (!isDirty && !isLocked)} 
+              className="w-full md:w-auto md:px-14 py-5 bg-slate-900 text-emerald-400 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
+            >
               {isSaving ? <Loader2 className="animate-spin" size={18} /> : <CheckCircle2 size={18} />}
               {isLocked ? 'Cerrar Formulario' : 'Confirmar Venta'}
             </button>
