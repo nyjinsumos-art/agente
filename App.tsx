@@ -32,6 +32,17 @@ const getArgentinaDate = () => {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
 };
 
+const getArgentinaDateTime = () => {
+  const d = new Date();
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(d);
+  const time = new Intl.DateTimeFormat('es-AR', { 
+    timeZone: 'America/Argentina/Buenos_Aires',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false 
+  }).format(d);
+  return `${date} ${time}`;
+};
+
 const formatCurrency = (val: number) => {
   return val.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
@@ -123,12 +134,19 @@ const App: React.FC = () => {
     setIsSyncing(true);
     try {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
+      const isArticle = (table === 'articulos' || table === 'articulo');
       const budgetId = payload.presupuesto_id || payload.id;
       
+      // Si es un artículo, forzamos la fecha de modificación a la actual de Argentina
+      const finalPayload = { ...payload, admin_id: session.admin_id };
+      if (isArticle) {
+        finalPayload.fecha_modificacion = getArgentinaDateTime();
+      }
+
       const result = await safeFetch(`${API_URL}?action=save&table=${table}&admin_id=${session.admin_id}`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' }, 
-        body: JSON.stringify({ ...payload, admin_id: session.admin_id }) 
+        body: JSON.stringify(finalPayload) 
       });
       
       if (result.error) throw new Error(result.error);
@@ -227,6 +245,7 @@ const App: React.FC = () => {
   const handleMassivePriceUpdate = async (params: any) => {
     if (!session?.admin_id) return;
     setIsSyncing(true);
+    const now = getArgentinaDateTime();
     try {
       for (const id of params.articleIds) {
         const art = data.articles.find((a: any) => String(a.id) === String(id));
@@ -250,7 +269,11 @@ const App: React.FC = () => {
           newCosto = val;
           newVenta = Math.round(val * (1 + margin / 100));
         }
-        await safeFetch(`${API_URL}?action=save&table=articulos&admin_id=${session.admin_id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...art, costo: newCosto, precio_venta: newVenta }) });
+        await safeFetch(`${API_URL}?action=save&table=articulos&admin_id=${session.admin_id}`, { 
+          method: 'POST', 
+          headers: { 'Content-Type': 'application/json' }, 
+          body: JSON.stringify({ ...art, costo: newCosto, precio_venta: newVenta, fecha_modificacion: now }) 
+        });
       }
       addToast("Precios actualizados masivamente");
       setIsUpdatingPrices(false);
