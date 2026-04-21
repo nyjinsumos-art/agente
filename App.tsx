@@ -137,7 +137,6 @@ const App: React.FC = () => {
       const isArticle = (table === 'articulos' || table === 'articulo');
       const budgetId = payload.presupuesto_id || payload.id;
       
-      // Si es un artículo, forzamos la fecha de modificación a la actual de Argentina
       const finalPayload = { ...payload, admin_id: session.admin_id };
       if (isArticle) {
         finalPayload.fecha_modificacion = getArgentinaDateTime();
@@ -311,8 +310,7 @@ const App: React.FC = () => {
           const result = await safeFetch(`${API_URL}?action=delete&table=${table}&id=${id}&admin_id=${session.admin_id}`);
           if (result.error) throw new Error(result.error);
           addToast("Eliminado correctamente");
-          await syncData();
-        } catch (e: any) { addToast(e.message, "error"); } finally { setIsSyncing(true); setConfirmModal(null); await syncData(); }
+        } catch (e: any) { addToast(e.message, "error"); } finally { setIsSyncing(false); setConfirmModal(null); await syncData(); }
       }
     });
   };
