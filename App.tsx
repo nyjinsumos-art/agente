@@ -138,6 +138,7 @@ const App: React.FC = () => {
       const budgetId = payload.presupuesto_id || payload.id;
       
       const finalPayload = { ...payload, admin_id: session.admin_id };
+      // Forzamos la fecha de modificación actual al guardar un artículo
       if (isArticle) {
         finalPayload.fecha_modificacion = getArgentinaDateTime();
       }
@@ -310,7 +311,13 @@ const App: React.FC = () => {
           const result = await safeFetch(`${API_URL}?action=delete&table=${table}&id=${id}&admin_id=${session.admin_id}`);
           if (result.error) throw new Error(result.error);
           addToast("Eliminado correctamente");
-        } catch (e: any) { addToast(e.message, "error"); } finally { setIsSyncing(false); setConfirmModal(null); await syncData(); }
+          await syncData(); // Sincronizamos inmediatamente después de borrar
+        } catch (e: any) { 
+          addToast(e.message, "error"); 
+        } finally { 
+          setIsSyncing(false); 
+          setConfirmModal(null); 
+        }
       }
     });
   };

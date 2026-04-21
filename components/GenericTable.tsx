@@ -78,21 +78,24 @@ const GenericTable: React.FC<GenericTableProps> = ({
     const normalize = (s: string) => String(s || '').toLowerCase().trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, '');
     const normalizedCol = normalize(colName);
     
+    // Priorizamos los campos de modificación para la columna de fecha
+    const modificationDate = row.fecha_modificacion || row.updated_at || row.created_at || row.fecha || '-';
+
     const manualMap: any = {
       'proveedor': row.proveedor || row.razon_social,
       'nombre': row.proveedor || row.nombre || row.razon_social || row.empresa,
       'nombrecomercial': row.nombre_comercial || row.razon_social || row.cliente,
       'fechadecreacion': row.created_at || row.fecha_creacion,
-      'fechamodificacion': row.fecha_modificacion || row.updated_at || row.created_at || '-',
-      'fechademodificacion': row.fecha_modificacion || row.updated_at || row.created_at || row.fecha,
+      'fechamodificacion': modificationDate,
+      'fechademodificacion': modificationDate,
       'formadepago': row.condicion_pago || row.condicion,
       'detalle': row.descripcion || row.detalle,
       'costo': row.costo,
       'venta': row.precio_venta,
       'total': row.total,
       'importetotal': row.total,
-      'fecha': row.fecha_modificacion || row.updated_at || row.fecha || row.created_at,
-      'actualizado': row.fecha_modificacion || row.updated_at || row.created_at || '-',
+      'fecha': modificationDate,
+      'actualizado': modificationDate,
       'estado': row.estado,
       'numero': row.numero || row.presupuesto_id,
       'cliente': row.cliente || row.nombre_comercial || row.razon_social,
