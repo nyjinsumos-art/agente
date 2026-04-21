@@ -136,13 +136,10 @@ const App: React.FC = () => {
 
       if (isBudget) {
         const targetDate = payload.fecha || getArgentinaDate();
-        
-        // 1. Obtener todos los presupuestos de esta fecha (incluyendo la versión recién guardada localmente)
         const budgetsForDate = data.budgets
           .map(b => String(b.presupuesto_id || b.id) === pId ? { ...b, ...payload, presupuesto_id: pId } : b)
           .filter(b => String(b.fecha).split(' ')[0] === targetDate && b.estado !== 'Anulado');
 
-        // 2. Agrupar ítems de TODOS los presupuestos por proveedor
         const budgetItemsByProv = new Map<string, any[]>();
         budgetsForDate.forEach(b => {
           const bItems = Array.isArray(b.items) ? b.items : JSON.parse(b.items || '[]');
@@ -157,16 +154,12 @@ const App: React.FC = () => {
           });
         });
 
-        // 3. Identificar pedidos existentes para esta fecha
         const ordersForDate = data.orders.filter((o: any) => String(o.fecha).split(' ')[0] === targetDate);
         const allProviders = new Set([...budgetItemsByProv.keys(), ...ordersForDate.map(o => (o.proveedor || "").trim().toUpperCase())]);
 
         const savePromises = [];
-
         for (const provName of allProviders) {
           const existingOrder = ordersForDate.find(o => (o.proveedor || "").trim().toUpperCase() === provName);
-          
-          // Mantener ítems manuales que no provienen de presupuestos
           let manualItems: any[] = [];
           if (existingOrder) {
             const oItems = Array.isArray(existingOrder.items) ? existingOrder.items : JSON.parse(existingOrder.items || '[]');
@@ -175,12 +168,9 @@ const App: React.FC = () => {
 
           const budgetItems = budgetItemsByProv.get(provName) || [];
           const mergedMap = new Map();
-
-          // CONSOLIDACIÓN ESTRICTA: Una sola línea por ID de artículo
           budgetItems.forEach(it => {
             const artIdStr = it.articleId ? String(it.articleId) : null;
             const key = artIdStr ? `id_${artIdStr}` : `desc_${it.descripcion.trim().toUpperCase()}`;
-            
             if (mergedMap.has(key)) {
               const ex = mergedMap.get(key);
               ex.cantidad = Number(ex.cantidad) + Number(it.cantidad);
@@ -189,15 +179,10 @@ const App: React.FC = () => {
               ex.bultos = (b1 + b2) || '';
               ex.total_costo = Math.round(ex.cantidad * Number(ex.costo_unitario) * 100) / 100;
             } else {
-              mergedMap.set(key, { 
-                ...it, 
-                cantidad: Number(it.cantidad), 
-                total_costo: Math.round(Number(it.cantidad) * Number(it.costo_unitario) * 100) / 100 
-              });
+              mergedMap.set(key, { ...it, cantidad: Number(it.cantidad), total_costo: Math.round(Number(it.cantidad) * Number(it.costo_unitario) * 100) / 100 });
             }
           });
 
-          // Filtrar items con cantidad zero después de consolidar
           const finalItems = [...Array.from(mergedMap.values()).filter(it => Number(it.cantidad) !== 0), ...manualItems];
           const finalTotal = Math.round(finalItems.reduce((s, i) => s + (Number(i.total_costo) || 0), 0) * 100) / 100;
 
@@ -246,12 +231,10 @@ const App: React.FC = () => {
       for (const id of params.articleIds) {
         const art = data.articles.find((a: any) => String(a.id) === String(id));
         if (!art) continue;
-
         let newCosto = Number(art.costo);
         let newVenta = Number(art.precio_venta);
         const margin = Number(art.porcentaje) || 0;
         const val = params.value;
-
         if (params.method === 'porcentaje') {
           const factor = params.type === 'aumento' ? (1 + val / 100) : (1 - val / 100);
           if (params.target === 'costo') {
@@ -267,26 +250,16 @@ const App: React.FC = () => {
           newCosto = val;
           newVenta = Math.round(val * (1 + margin / 100));
         }
-
-        await safeFetch(`${API_URL}?action=save&table=articulos&admin_id=${session.admin_id}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...art, costo: newCosto, precio_venta: newVenta })
-        });
+        await safeFetch(`${API_URL}?action=save&table=articulos&admin_id=${session.admin_id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...art, costo: newCosto, precio_venta: newVenta }) });
       }
       addToast("Precios actualizados masivamente");
       setIsUpdatingPrices(false);
       await syncData();
-    } catch (e: any) {
-      addToast(e.message, "error");
-    } finally {
-      setIsSyncing(false);
-    }
+    } catch (e: any) { addToast(e.message, "error"); } finally { setIsSyncing(false); }
   };
 
   const handleDelete = async (table: string, id: any) => {
     if (!session?.admin_id || !id) return;
-    
     setConfirmModal({
       isOpen: true,
       title: 'Confirmar Eliminación',
@@ -295,7 +268,6 @@ const App: React.FC = () => {
         setIsSyncing(true);
         try {
           if (table === 'presupuestos' || table === 'presupuesto') {
-            // Limpiar pedidos vinculados antes de borrar el presupuesto
             let localOrders = [...data.orders].map(o => {
               let items = [];
               try { items = typeof o.items === 'string' ? JSON.parse(o.items) : (Array.isArray(o.items) ? o.items : []); } catch(e) {}
@@ -308,11 +280,7 @@ const App: React.FC = () => {
                   await safeFetch(`${API_URL}?action=delete&table=pedidos&id=${order.id}&admin_id=${session.admin_id}`);
                 } else {
                   const newTotal = remainingItems.reduce((sum: number, i: any) => sum + (Number(i.total_costo) || 0), 0);
-                  await safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ...order, items: remainingItems, total: Math.round(newTotal * 100) / 100 })
-                  });
+                  await safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...order, items: remainingItems, total: Math.round(newTotal * 100) / 100 }) });
                 }
               }
             }
@@ -321,13 +289,7 @@ const App: React.FC = () => {
           if (result.error) throw new Error(result.error);
           addToast("Eliminado correctamente");
           await syncData();
-        } catch (e: any) {
-          addToast(e.message, "error");
-        } finally {
-          setIsSyncing(true);
-          setConfirmModal(null);
-          await syncData();
-        }
+        } catch (e: any) { addToast(e.message, "error"); } finally { setIsSyncing(true); setConfirmModal(null); await syncData(); }
       }
     });
   };
@@ -370,97 +332,16 @@ const App: React.FC = () => {
                 {currentView === ViewState.PANEL && <Dashboard budgets={data.budgets} orders={data.orders} clients={data.clients} userName={session.nombre} userRole={session.rol} onNavigateToFollowUp={() => setCurrentView(ViewState.CLIENTES_SEGUIMIENTO)} />}
                 {currentView === ViewState.ARTICULOS && (
                   <>
-                    <GenericTable 
-                      title="Inventario" 
-                      columns={['Detalle', 'Categoría', 'Costo', 'Venta', 'Porcentaje', 'Fecha Modificación']} 
-                      data={data.articles} 
-                      onAdd={() => setIsCreating(true)} 
-                      onEdit={setEditingItem} 
-                      onDelete={(it) => handleDelete('articulos', it.id)} 
-                      enableDateFilter={false} 
-                      showSearch={true} 
-                      searchTerm={inventorySearchTerm}
-                      onSearchChange={setInventorySearchTerm}
-                      currentPage={currentPage} 
-                      onPageChange={setCurrentPage}
-                      afterAddContent={
-                        <>
-                          <button onClick={() => setIsScanningSearch(true)} className="h-11 px-4 bg-emerald-600 text-white rounded-xl flex items-center justify-center shadow-xl active:scale-90 transition-all shrink-0">
-                            <Camera size={18} />
-                          </button>
-                          <button onClick={() => setIsUpdatingPrices(true)} className="h-11 px-4 bg-slate-900 text-emerald-400 rounded-xl flex items-center justify-center shadow-xl active:scale-90 transition-all shrink-0">
-                            <TrendingUp size={18} />
-                          </button>
-                        </>
-                      }
-                    />
-                    {isScanningSearch && (
-                      <BarcodeScanner 
-                        onScan={(code) => { setInventorySearchTerm(code); setIsScanningSearch(false); }} 
-                        onClose={() => setIsScanningSearch(false)} 
-                      />
-                    )}
-                    {isUpdatingPrices && (
-                      <PriceUpdatePanel 
-                        onCancel={() => setIsUpdatingPrices(false)} 
-                        onApply={handleMassivePriceUpdate} 
-                        articles={data.articles} 
-                        providers={data.providers}
-                        addToast={addToast}
-                      />
-                    )}
+                    <GenericTable title="Inventario" columns={['Detalle', 'Categoría', 'Costo', 'Venta', 'Porcentaje', 'Fecha Modificación']} data={data.articles} onAdd={() => setIsCreating(true)} onEdit={setEditingItem} onDelete={(it) => handleDelete('articulos', it.id)} enableDateFilter={false} showSearch={true} searchTerm={inventorySearchTerm} onSearchChange={setInventorySearchTerm} currentPage={currentPage} onPageChange={setCurrentPage} afterAddContent={<><button onClick={() => setIsScanningSearch(true)} className="h-11 px-4 bg-emerald-600 text-white rounded-xl flex items-center justify-center shadow-xl active:scale-90 transition-all shrink-0"><Camera size={18} /></button><button onClick={() => setIsUpdatingPrices(true)} className="h-11 px-4 bg-slate-900 text-emerald-400 rounded-xl flex items-center justify-center shadow-xl active:scale-90 transition-all shrink-0"><TrendingUp size={18} /></button></>} />
+                    {isScanningSearch && <BarcodeScanner onScan={(code) => { setInventorySearchTerm(code); setIsScanningSearch(false); }} onClose={() => setIsScanningSearch(false)} />}
+                    {isUpdatingPrices && <PriceUpdatePanel onCancel={() => setIsUpdatingPrices(false)} onApply={handleMassivePriceUpdate} articles={data.articles} providers={data.providers} addToast={addToast} />}
                   </>
                 )}
                 {currentView === ViewState.VENTAS && (
-                  <GenericTable 
-                    title="Ventas y Presupuestos" 
-                    columns={['Nombre Comercial', 'Dirección', 'Teléfono', 'Localidad', 'Importe Total', 'Fecha de Modificación', 'Estado']} 
-                    data={data.budgets.filter((b: any) => String(b.fecha || '').split(' ')[0] === selectedVentaDate)} 
-                    onAdd={() => setIsCreating(true)} 
-                    onEdit={setEditingItem} 
-                    onDelete={(it) => handleDelete('presupuestos', it.presupuesto_id || it.id)}
-                    enableDateFilter={true} 
-                    selectedDate={selectedVentaDate} 
-                    onDateChange={setSelectedVentaDate} 
-                    enableSelection={true} 
-                    selectedIds={selectedBudgetIds} 
-                    onSelectionChange={setSelectedBudgetIds} 
-                    showSearch={true} 
-                    currentPage={currentPage} 
-                    onPageChange={setCurrentPage} 
-                    beforeDateContent={
-                      <div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[100px] mr-2">
-                        <span className="text-[7px] font-black uppercase tracking-widest opacity-60">Total Día</span>
-                        <span className="text-[10px] font-black">$ {formatCurrency(totalVentasDia)}</span>
-                      </div>
-                    }
-                    afterAddContent={selectedBudgetIds.length > 0 && (<button onClick={() => { const selectedSales = data.budgets.filter((b: any) => selectedBudgetIds.includes(b.presupuesto_id || b.id)); generateSalesPDF(selectedSales, { companyData: data.empresa?.[0], printOnly: true }); }} className="h-11 px-4 bg-blue-600 text-white rounded-xl flex items-center justify-center gap-2 shadow-xl font-black text-[10px] uppercase active:scale-95 transition-all"><Printer size={18} /><span>Imprimir ({selectedBudgetIds.length})</span></button>)} 
-                  />
+                  <GenericTable title="Ventas y Presupuestos" columns={['Nombre Comercial', 'Dirección', 'Teléfono', 'Localidad', 'Importe Total', 'Fecha de Modificación', 'Estado']} data={data.budgets.filter((b: any) => String(b.fecha || '').split(' ')[0] === selectedVentaDate)} onAdd={() => setIsCreating(true)} onEdit={setEditingItem} onDelete={(it) => handleDelete('presupuestos', it.presupuesto_id || it.id)} enableDateFilter={true} selectedDate={selectedVentaDate} onDateChange={setSelectedVentaDate} enableSelection={true} selectedIds={selectedBudgetIds} onSelectionChange={setSelectedBudgetIds} showSearch={true} currentPage={currentPage} onPageChange={setCurrentPage} beforeDateContent={<div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[100px] mr-2"><span className="text-[7px] font-black uppercase tracking-widest opacity-60">Total Día</span><span className="text-[10px] font-black">$ {formatCurrency(totalVentasDia)}</span></div>} afterAddContent={selectedBudgetIds.length > 0 && (<button onClick={() => { const selectedSales = data.budgets.filter((b: any) => selectedBudgetIds.includes(b.presupuesto_id || b.id)); generateSalesPDF(selectedSales, { companyData: data.empresa?.[0], printOnly: true }); }} className="h-11 w-11 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-xl active:scale-95 transition-all" title="Imprimir Selección"><Printer size={18} /></button>)} />
                 )}
                 {currentView === ViewState.PEDIDOS && (
-                  <GenericTable 
-                    title="Pedidos Compra" 
-                    columns={['Nombre', 'Dirección', 'Total', 'Fecha', 'Estado']} 
-                    data={data.orders.filter((o: any) => String(o.fecha || '').split(' ')[0] === selectedOrderDate)} 
-                    onEdit={setEditingItem} 
-                    onDelete={(it) => handleDelete('pedidos', it.id)}
-                    enableDateFilter={true} 
-                    selectedDate={selectedOrderDate} 
-                    onDateChange={setSelectedOrderDate} 
-                    showSearch={true} 
-                    enableSelection={true} 
-                    selectedIds={selectedOrderIds} 
-                    onSelectionChange={setSelectedOrderIds} 
-                    currentPage={currentPage} 
-                    onPageChange={setCurrentPage} 
-                    beforeDateContent={
-                      <div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[100px] mr-2">
-                        <span className="text-[7px] font-black uppercase tracking-widest opacity-60">Total Día</span>
-                        <span className="text-[10px] font-black">$ {formatCurrency(totalPedidosDia)}</span>
-                      </div>
-                    }
-                    afterAddContent={selectedOrderIds.length > 0 && (<button onClick={() => { const selectedOrders = data.orders.filter((o: any) => selectedOrderIds.includes(o.id)); generateOrderPDF(selectedOrders, { companyData: data.empresa?.[0], printOnly: true }); }} className="h-11 px-4 bg-blue-600 text-white rounded-xl flex items-center justify-center gap-2 shadow-xl font-black text-[10px] uppercase active:scale-95 transition-all"><Printer size={18} /><span>Imprimir ({selectedOrderIds.length})</span></button>)}
-                  />
+                  <GenericTable title="Pedidos Compra" columns={['Nombre', 'Dirección', 'Total', 'Fecha', 'Estado']} data={data.orders.filter((o: any) => String(o.fecha || '').split(' ')[0] === selectedOrderDate)} onEdit={setEditingItem} onDelete={(it) => handleDelete('pedidos', it.id)} enableDateFilter={true} selectedDate={selectedOrderDate} onDateChange={setSelectedOrderDate} showSearch={true} enableSelection={true} selectedIds={selectedOrderIds} onSelectionChange={setSelectedOrderIds} currentPage={currentPage} onPageChange={setCurrentPage} beforeDateContent={<div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[100px] mr-2"><span className="text-[7px] font-black uppercase tracking-widest opacity-60">Total Día</span><span className="text-[10px] font-black">$ {formatCurrency(totalPedidosDia)}</span></div>} afterAddContent={selectedOrderIds.length > 0 && (<button onClick={() => { const selectedOrders = data.orders.filter((o: any) => selectedOrderIds.includes(o.id)); generateOrderPDF(selectedOrders, { companyData: data.empresa?.[0], printOnly: true }); }} className="h-11 w-11 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-xl active:scale-95 transition-all" title="Imprimir Selección"><Printer size={18} /></button>)} />
                 )}
                 {currentView === ViewState.CLIENTES_MANTENIMIENTO && <GenericTable title="Cartera de Clientes" columns={['Nombre Comercial', 'Dirección', 'Teléfono', 'Localidad', 'Fecha']} data={data.clients} onAdd={() => setIsCreating(true)} onEdit={setEditingItem} onDelete={(it) => handleDelete('clientes', it.id)} enableDateFilter={false} showSearch={true} currentPage={currentPage} onPageChange={setCurrentPage} />}
                 {currentView === ViewState.CLIENTES_SEGUIMIENTO && <ClientFollowUpView clients={data.clients} budgets={data.budgets} session={session} addToast={addToast} />}
