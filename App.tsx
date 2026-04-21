@@ -28,6 +28,32 @@ import { generateOrderPDF } from './lib/pdfGenerator';
 
 const API_URL = './api.php';
 
+const CATEGORY_HIERARCHY = [
+  { keywords: ['CAMISETA'], label: 'CAMISETAS' },
+  { keywords: ['CAMISETA CIUDAD'], label: 'CAMISETAS CIUDAD' },
+  { keywords: ['BOLSA TELA', 'BOLSA DE TELA'], label: 'BOLSA TELA' },
+  { keywords: ['BANDA ELASTICA', 'BANDAS ELASTICAS'], label: 'BANDAS ELASTICAS' },
+  { keywords: ['ARRANQUE CHICO'], label: 'ARRANQUES CHICOS' },
+  { keywords: ['ARRANQUE GRUESO'], label: 'ARRANQUES GRUESOS' },
+  { keywords: ['ARRANQUE FINO', 'ARRANQUE AD'], label: 'ARRANQUES FINOS' },
+  { keywords: ['PAPEL'], label: 'PAPELES' },
+  { keywords: ['LAMINA', 'FOLEX'], label: 'LAMINAS' },
+  { keywords: ['FILM PVC'], label: 'FILM PVC' },
+  { keywords: ['ETIQUETA BALANZA'], label: 'ETIQUETA BALANZA' },
+  { keywords: ['TICKET'], label: 'TICKET' },
+  { keywords: ['RESIDUO'], label: 'RESIDUOS' },
+  { keywords: ['CONSORCIO'], label: 'CONSORCIO' },
+  { keywords: ['FREEZER', 'HORNO'], label: 'FREEZER Y HORNO' },
+  { keywords: ['ROLLO OGAREÑO'], label: 'ROLLOS OGAREÑOS' },
+  { keywords: ['EXPANDIDO', 'BANDEJA'], label: 'EXPANDIDO' },
+  { keywords: ['MOTEX'], label: 'ETIQUETA DE MOTEX' },
+  { keywords: ['CINTA'], label: 'CINTAS' },
+  { keywords: ['DESCARTABLE'], label: 'DESCARTABLE' },
+  { keywords: ['GUANTE'], label: 'GUANTES' },
+  { keywords: ['POLIPROPILENO'], label: 'POLIPROPILENO' },
+  { keywords: ['RESMA'], label: 'RESMAS' }
+];
+
 const getArgentinaDate = () => {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
 };
@@ -41,6 +67,35 @@ const getArgentinaDateTime = () => {
     hour12: false 
   }).format(d);
   return `${date} ${time}`;
+};
+
+const sortOrderItems = (list: any[]) => {
+  const itemsWithOrder = list.map((it, idx) => ({ ...it, originalIdx: idx }));
+  return itemsWithOrder.sort((a, b) => {
+    const descA = String(a.descripcion || '').toUpperCase().trim();
+    const descB = String(b.descripcion || '').toUpperCase().trim();
+    const cantA = Number(a.cantidad || 0);
+    const cantB = Number(b.cantidad || 0);
+    
+    const getBlockAndRank = (desc: string, cant: number) => {
+      if (desc.includes('SALDO') || desc.includes('ANTERIOR')) return { block: 0, rank: 0 };
+      if (cant < 0) return { block: 4, rank: 0 };
+      if (desc.includes('DEVOLUCION')) return { block: 3, rank: 0 };
+      if (desc.includes('ENTREGA') || desc.includes('TRANSFERENCIA')) return { block: 2, rank: 0 };
+      for (let i = 0; i < CATEGORY_HIERARCHY.length; i++) {
+        const category = CATEGORY_HIERARCHY[i];
+        if (category.keywords.some(k => desc.startsWith(k))) return { block: 1, rank: i };
+      }
+      return { block: 1, rank: 999 };
+    };
+
+    const posA = getBlockAndRank(descA, cantA);
+    const posB = getBlockAndRank(descB, cantB);
+
+    if (posA.block !== posB.block) return posA.block - posB.block;
+    if (posA.block === 1 && posA.rank !== posB.rank) return posA.rank - posB.rank;
+    return a.originalIdx - b.originalIdx;
+  });
 };
 
 const formatCurrency = (val: number) => {
@@ -134,16 +189,21 @@ const App: React.FC = () => {
     setIsSyncing(true);
     try {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
+      const isOrder = (table === 'pedidos' || table === 'pedido');
       const isArticle = (table === 'articulos' || table === 'articulo');
       const budgetId = payload.presupuesto_id || payload.id;
       
-      // Detectar fecha original si es un presupuesto existente
       let oldDate = null;
       if (isBudget && budgetId) {
         const oldBudget = data.budgets.find((b: any) => String(b.presupuesto_id || b.id) === String(budgetId));
         if (oldBudget && oldBudget.fecha) {
           oldDate = String(oldBudget.fecha).split(' ')[0];
         }
+      }
+
+      // Si es un pedido manual, asegurar el orden antes de guardar
+      if (isOrder && payload.items) {
+        payload.items = sortOrderItems(payload.items);
       }
 
       const finalPayload = { ...payload, admin_id: session.admin_id };
@@ -163,9 +223,7 @@ const App: React.FC = () => {
       if (isBudget) {
         const newDate = payload.fecha || getArgentinaDate();
 
-        // Función interna para sincronizar pedidos por fecha
         const syncOrdersForSpecificDate = async (targetDate: string) => {
-          // Proyectamos los presupuestos: los actuales, pero reemplazando/añadiendo el que estamos guardando
           let budgetList = [...(data.budgets || [])];
           const idx = budgetList.findIndex(b => String(b.presupuesto_id || b.id) === pId);
           if (idx > -1) {
@@ -174,7 +232,6 @@ const App: React.FC = () => {
             budgetList.push({ ...payload, presupuesto_id: pId });
           }
 
-          // Filtramos solo los presupuestos activos de esa fecha
           const budgetsForDate = budgetList.filter(b => String(b.fecha).split(' ')[0] === targetDate && b.estado !== 'Anulado');
 
           const budgetItemsByProv = new Map<string, any[]>();
@@ -187,7 +244,8 @@ const App: React.FC = () => {
               budgetItemsByProv.get(prov)?.push({ 
                 ...it, 
                 costo_unitario: Number(art?.costo || it.costo_unitario || it.precioUnitario || 0),
-                origin_budgetId: String(b.presupuesto_id || b.id)
+                origin_budgetId: String(b.presupuesto_id || b.id),
+                isManual: false // Marcar como auto-sincronizado
               });
             });
           });
@@ -202,11 +260,13 @@ const App: React.FC = () => {
             
             if (existingOrder) {
               const oItems = Array.isArray(existingOrder.items) ? existingOrder.items : JSON.parse(existingOrder.items || '[]');
-              manualItems = oItems.filter((it: any) => it.isManual);
+              // PRESERVAR ÍTEMS MANUALES: Son aquellos marcados con isManual: true
+              manualItems = oItems.filter((it: any) => it.isManual === true);
             }
 
             const budgetItems = budgetItemsByProv.get(provName) || [];
             const mergedMap = new Map();
+            
             budgetItems.forEach(it => {
               const artIdStr = it.articleId ? String(it.articleId) : null;
               const key = artIdStr ? `id_${artIdStr}` : `desc_${it.descripcion.trim().toUpperCase()}`;
@@ -222,7 +282,12 @@ const App: React.FC = () => {
               }
             });
 
-            const finalItems = [...Array.from(mergedMap.values()).filter(it => Number(it.cantidad) !== 0), ...manualItems];
+            // Combinar sincronizados con manuales preservados
+            let finalItems = [...Array.from(mergedMap.values()).filter(it => Number(it.cantidad) !== 0), ...manualItems];
+            
+            // APLICAR ORDENAMIENTO ESTRICTO
+            finalItems = sortOrderItems(finalItems);
+            
             const finalTotal = Math.round(finalItems.reduce((s, i) => s + (Number(i.total_costo) || 0), 0) * 100) / 100;
 
             if (finalItems.length === 0) {
@@ -252,13 +317,8 @@ const App: React.FC = () => {
           await Promise.all(savePromises);
         };
 
-        // Sincronizamos la nueva fecha
         await syncOrdersForSpecificDate(newDate);
-        
-        // Si la fecha cambió, sincronizamos también la fecha vieja para remover los items
-        if (oldDate && oldDate !== newDate) {
-          await syncOrdersForSpecificDate(oldDate);
-        }
+        if (oldDate && oldDate !== newDate) await syncOrdersForSpecificDate(oldDate);
       }
 
       setIsCreating(false); 
@@ -327,7 +387,7 @@ const App: React.FC = () => {
               return { ...o, items };
             });
             for (const order of localOrders) {
-              const remainingItems = order.items.filter((it: any) => String(it.origin_presupuesto_id) !== String(id));
+              const remainingItems = order.items.filter((it: any) => String(it.origin_budgetId) !== String(id));
               if (remainingItems.length !== order.items.length) {
                 if (remainingItems.length === 0) {
                   await safeFetch(`${API_URL}?action=delete&table=pedidos&id=${order.id}&admin_id=${session.admin_id}`);
