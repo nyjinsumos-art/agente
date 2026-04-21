@@ -159,7 +159,6 @@ const SupplierOrderForm = ({ onCancel, onSave, initialData, articles = [], provi
 
   useEffect(() => {
     if (initialData) {
-      // Intentar recuperar datos frescos del proveedor si el nombre coincide
       const provMaster = providers.find((p: any) => 
         (p.razon_social || "").trim().toUpperCase() === (initialData.proveedor || "").trim().toUpperCase()
       );
@@ -181,10 +180,20 @@ const SupplierOrderForm = ({ onCancel, onSave, initialData, articles = [], provi
       try {
         loadedItems = typeof initialData.items === 'string' ? JSON.parse(initialData.items) : (Array.isArray(initialData.items) ? initialData.items : []);
       } catch(e) { loadedItems = []; }
-      const mapped = loadedItems.map((it: any) => {
+      
+      const mapped = loadedItems.map((it: any, idx: number) => {
         const art = it.articleId ? artMap.get(String(it.articleId)) : null;
         const costoCorrecto = (it.costo_unitario !== undefined && it.costo_unitario !== null) ? Number(it.costo_unitario) : Number(art?.costo || 0);
-        return { ...it, articleId: it.articleId || it.id || null, costo_unitario: costoCorrecto, total_costo: Math.round(Number(it.cantidad || 0) * costoCorrecto * 100) / 100, cantidad: Number(it.cantidad || 0), bultos: (it.bultos === 0 || it.bultos === '0') ? '0' : (it.bultos || ''), categoria: it.categoria || art?.categoria || 'S/C' };
+        return { 
+          ...it, 
+          _uId: it._uId || `item-${Date.now()}-${idx}-${Math.random()}`,
+          articleId: it.articleId || it.id || null, 
+          costo_unitario: costoCorrecto, 
+          total_costo: Math.round(Number(it.cantidad || 0) * costoCorrecto * 100) / 100, 
+          cantidad: Number(it.cantidad || 0), 
+          bultos: (it.bultos === 0 || it.bultos === '0') ? '0' : (it.bultos || ''), 
+          categoria: it.categoria || art?.categoria || 'S/C' 
+        };
       });
       setItems(mapped);
       setIsDirty(false);
@@ -224,16 +233,20 @@ const SupplierOrderForm = ({ onCancel, onSave, initialData, articles = [], provi
   };
 
   const handleDragStart = (idx: number) => setDraggedIndex(idx);
-  const handleDragOver = (e: React.DragEvent, idx: number) => {
-    e.preventDefault();
-    if (draggedIndex === null || draggedIndex === idx) return;
-    const newItems = [...items];
-    const item = newItems.splice(draggedIndex, 1)[0];
-    newItems.splice(idx, 0, item);
-    setDraggedIndex(idx);
-    setItems(newItems);
+  
+  const handleDragEnter = (targetIdx: number) => {
+    if (draggedIndex === null || draggedIndex === targetIdx) return;
+    
+    setItems(currentItems => {
+      const newList = [...currentItems];
+      const movedItem = newList.splice(draggedIndex, 1)[0];
+      newList.splice(targetIdx, 0, movedItem);
+      setDraggedIndex(targetIdx);
+      return newList;
+    });
     setIsDirty(true);
   };
+
   const handleDragEnd = () => setDraggedIndex(null);
 
   const handleAddItem = () => {
@@ -247,7 +260,17 @@ const SupplierOrderForm = ({ onCancel, onSave, initialData, articles = [], provi
     let newItem: any = null;
 
     if (selectedArtId === 'manual_blank') {
-      newItem = { articleId: null, descripcion: 'NUEVO ÍTEM MANUAL...', cantidad: newQty, bultos: newBultos, costo_unitario: newCost, total_costo: Math.round(newQty * newCost * 100) / 100, categoria: 'MANUAL', isManual: true };
+      newItem = { 
+        _uId: `manual-${Date.now()}-${Math.random()}`,
+        articleId: null, 
+        descripcion: 'NUEVO ÍTEM MANUAL...', 
+        cantidad: newQty, 
+        bultos: newBultos, 
+        costo_unitario: newCost, 
+        total_costo: Math.round(newQty * newCost * 100) / 100, 
+        categoria: 'MANUAL', 
+        isManual: true 
+      };
     } else {
       const art = artMap.get(selectedArtId);
       if (!art) return;
@@ -257,7 +280,17 @@ const SupplierOrderForm = ({ onCancel, onSave, initialData, articles = [], provi
       }
       
       if (existingIdx === -1) {
-        newItem = { articleId: art.id, descripcion: art.descripcion, cantidad: newQty, bultos: newBultos, costo_unitario: newCost, total_costo: Math.round(newQty * newCost * 100) / 100, categoria: (art.categoria || 'S/C').toUpperCase(), isManual: true };
+        newItem = { 
+          _uId: `art-${art.id}-${Date.now()}-${Math.random()}`,
+          articleId: art.id, 
+          descripcion: art.descripcion, 
+          cantidad: newQty, 
+          bultos: newBultos, 
+          costo_unitario: newCost, 
+          total_costo: Math.round(newQty * newCost * 100) / 100, 
+          categoria: (art.categoria || 'S/C').toUpperCase(), 
+          isManual: true 
+        };
       }
     }
 
@@ -426,7 +459,15 @@ const SupplierOrderForm = ({ onCancel, onSave, initialData, articles = [], provi
 
           <div className="space-y-2 pb-32">
             {items.map((it, idx) => (
-              <div key={it.articleId || idx} draggable={!isLocked} onDragStart={() => handleDragStart(idx)} onDragOver={(e) => handleDragOver(e, idx)} onDragEnd={handleDragEnd} className={`bg-white p-3 lg:px-6 lg:py-2 rounded-2xl shadow-sm border flex flex-col lg:flex-row items-center gap-3 transition-all ${draggedIndex === idx ? 'opacity-30 scale-95 border-emerald-500' : 'border-black/5 hover:border-emerald-200'} ${Number(it.cantidad) < 0 ? 'bg-rose-50 border-rose-100' : ''}`}>
+              <div 
+                key={it._uId} 
+                draggable={!isLocked} 
+                onDragStart={() => handleDragStart(idx)} 
+                onDragEnter={() => handleDragEnter(idx)}
+                onDragOver={(e) => e.preventDefault()}
+                onDragEnd={handleDragEnd} 
+                className={`bg-white p-3 lg:px-6 lg:py-2 rounded-2xl shadow-sm border flex flex-col lg:flex-row items-center gap-3 transition-all ${draggedIndex === idx ? 'opacity-30 scale-95 border-emerald-500' : 'border-black/5 hover:border-emerald-200'} ${Number(it.cantidad) < 0 ? 'bg-rose-50 border-rose-100' : ''}`}
+              >
                 <div className="flex flex-1 items-center gap-3 min-w-0 w-full">
                     <GripVertical size={20} className="text-slate-300 cursor-grab shrink-0" />
                     <div className="flex items-center gap-2 flex-1">
