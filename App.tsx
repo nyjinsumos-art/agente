@@ -183,7 +183,8 @@ const App: React.FC = () => {
       // PASO 3: Si no está anulado, distribuir los ítems en los pedidos de la NUEVA fecha
       if (isBudget && payload.estado !== 'Anulado' && (payload.tipo === 'Venta' || payload.tipo === 'Presupuesto')) {
         const pId = result.last_id || budgetId;
-        const targetDate = payload.fecha || getArgentinaDate();
+        // Normalizamos la fecha del presupuesto para asegurar que se use la correcta
+        const targetDate = String(payload.fecha || '').split(' ')[0] || getArgentinaDate();
         
         const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
           const cantidadNum = Number(item.cantidad) || 0;
@@ -224,9 +225,10 @@ const App: React.FC = () => {
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
 
-          // Buscar orden de compra existente en la NUEVA fecha
+          // Buscar orden de compra existente en la NUEVA fecha (comparando solo la parte de la fecha)
           const existingOrder = (data.orders || []).find((o: any) => 
-            (o.proveedor === nombreProv || (provObj && o.proveedor_id === provObj.id)) && o.fecha === targetDate
+            (o.proveedor === nombreProv || (provObj && o.proveedor_id === provObj.id)) && 
+            String(o.fecha || '').split(' ')[0] === targetDate
           );
 
           let finalItems = [];
