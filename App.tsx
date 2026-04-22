@@ -118,28 +118,42 @@ const App: React.FC = () => {
 
   useEffect(() => { if (session?.admin_id) syncData(); }, [session, syncData]);
 
-  const cleanupOrdersFromBudget = async (budgetId: any, specificDate: string | null = null) => {
-    if (!session?.admin_id) return;
-    const ordersToProcess = data.orders.filter((o: any) => {
+  const cleanupOrdersFromBudget = async (budgetId: any) => {
+    if (!session?.admin_id || !budgetId) return;
+    
+    // Identificar órdenes que contienen ítems vinculados a este presupuesto (en cualquier fecha)
+    const ordersToProcess = (data.orders || []).filter((o: any) => {
       let items = [];
-      try { items = typeof o.items === 'string' ? JSON.parse(o.items) : (Array.isArray(o.items) ? o.items : []); } catch(e) {}
-      const hasItems = items.some((it: any) => Number(it.origin_presupuesto_id) === Number(budgetId));
-      const matchesDate = specificDate ? o.fecha === specificDate : true;
-      return hasItems && matchesDate;
+      try { 
+        items = typeof o.items === 'string' ? JSON.parse(o.items) : (Array.isArray(o.items) ? o.items : []); 
+      } catch(e) { items = []; }
+      
+      return items.some((it: any) => 
+        it.origin_presupuesto_id && String(it.origin_presupuesto_id) === String(budgetId)
+      );
     });
 
     for (const order of ordersToProcess) {
       let items = [];
-      try { items = typeof order.items === 'string' ? JSON.parse(order.items) : (Array.isArray(order.items) ? order.items : []); } catch(e) {}
-      const remainingItems = items.filter((it: any) => Number(it.origin_presupuesto_id) !== Number(budgetId));
+      try { 
+        items = typeof order.items === 'string' ? JSON.parse(order.items) : (Array.isArray(order.items) ? order.items : []); 
+      } catch(e) { items = []; }
+
+      // Filtrar para quitar solo los ítems de este presupuesto
+      const remainingItems = items.filter((it: any) => 
+        !it.origin_presupuesto_id || String(it.origin_presupuesto_id) !== String(budgetId)
+      );
+
       if (remainingItems.length === 0) {
+        // Si no quedan ítems, eliminar la orden de compra
         await safeFetch(`${API_URL}?action=delete&table=pedidos&id=${order.id}&admin_id=${session.admin_id}`);
       } else {
-        const newTotal = remainingItems.reduce((sum: number, i: any) => sum + (Number(i.totalLinea || i.total_costo) || 0), 0);
+        // Si quedan ítems de otros presupuestos, actualizar el total y la lista
+        const newTotal = remainingItems.reduce((sum: number, i: any) => sum + (Number(i.total_costo || i.totalLinea) || 0), 0);
         await safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...order, items: remainingItems, total: newTotal })
+          body: JSON.stringify({ ...order, items: remainingItems, total: Math.round(newTotal * 100) / 100 })
         });
       }
     }
@@ -152,10 +166,12 @@ const App: React.FC = () => {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
       const budgetId = payload.presupuesto_id || payload.id;
       
+      // PASO 1: Si es un presupuesto existente que se está editando, limpiar rastros en pedidos de CUALQUIER fecha
       if (isBudget && budgetId) {
         await cleanupOrdersFromBudget(budgetId);
       }
 
+      // PASO 2: Guardar el presupuesto con sus nuevos datos (incluyendo la nueva fecha)
       const result = await safeFetch(`${API_URL}?action=save&table=${table}&admin_id=${session.admin_id}`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' }, 
@@ -164,6 +180,7 @@ const App: React.FC = () => {
       
       if (result.error) throw new Error(result.error);
 
+      // PASO 3: Si no está anulado, distribuir los ítems en los pedidos de la NUEVA fecha
       if (isBudget && payload.estado !== 'Anulado' && (payload.tipo === 'Venta' || payload.tipo === 'Presupuesto')) {
         const pId = result.last_id || budgetId;
         const targetDate = payload.fecha || getArgentinaDate();
@@ -207,6 +224,7 @@ const App: React.FC = () => {
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
 
+          // Buscar orden de compra existente en la NUEVA fecha
           const existingOrder = (data.orders || []).find((o: any) => 
             (o.proveedor === nombreProv || (provObj && o.proveedor_id === provObj.id)) && o.fecha === targetDate
           );
@@ -221,8 +239,10 @@ const App: React.FC = () => {
                 ? JSON.parse(existingOrder.items) 
                 : (Array.isArray(existingOrder.items) ? existingOrder.items : []);
             } catch(e) { currentOrderItems = []; }
+            
+            // Filtrar para no duplicar si por alguna razón ya estaban
             const itemsFromOtherSources = currentOrderItems.filter((it: any) => 
-              Number(it.origin_presupuesto_id) !== Number(pId)
+              !it.origin_presupuesto_id || String(it.origin_presupuesto_id) !== String(pId)
             );
             finalItems = [...itemsFromOtherSources, ...newItemsFromThisBudget];
           } else {
@@ -236,6 +256,7 @@ const App: React.FC = () => {
             const esDevolucion = itCantidad < 0 || itBultos < 0 || it.isDevolucion === true || String(it.descripcion || '').trim().toUpperCase().startsWith('DEVOLUCION');
             const baseKey = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase()}`;
             const key = esDevolucion ? `${baseKey}_dev` : baseKey;
+            
             if (mergedItemsMap.has(key)) {
               const existing = mergedItemsMap.get(key);
               existing.cantidad = Number(existing.cantidad) + itCantidad;
@@ -248,6 +269,7 @@ const App: React.FC = () => {
               mergedItemsMap.set(key, { ...it });
             }
           });
+          
           const consolidatedItems = Array.from(mergedItemsMap.values());
           const totalConsolidado = consolidatedItems.reduce((sum: number, i: any) => sum + (Number(i.total_costo) || 0), 0);
 
@@ -256,7 +278,7 @@ const App: React.FC = () => {
             admin_id: session.admin_id,
             proveedor: provObj ? provObj.razon_social : nombreProv,       
             items: consolidatedItems,       
-            total: totalConsolidado,
+            total: Math.round(totalConsolidado * 100) / 100,
             fecha: targetDate,
             presupuesto_id: pId,
             estado: existingOrder ? existingOrder.estado : 'A Pagar', 
