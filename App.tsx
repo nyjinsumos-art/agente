@@ -281,7 +281,7 @@ const App: React.FC = () => {
             total: Math.round(totalConsolidado * 100) / 100,
             fecha: targetDate,
             presupuesto_id: pId,
-            estado: existingOrder ? existingOrder.estado : 'A Pagar', 
+            estado: (existingOrder && existingOrder.estado !== 'Pendiente') ? existingOrder.estado : 'A Pagar', 
             proveedor_direccion: provObj?.direccion || (existingOrder?.proveedor_direccion || ""),
             proveedor_telefono: provObj?.telefono || (existingOrder?.proveedor_telefono || ""),
             proveedor_localidad: provObj?.localidad || (existingOrder?.proveedor_localidad || ""),

@@ -172,7 +172,7 @@ const SupplierOrderForm = ({ onCancel, onSave, initialData, articles = [], provi
         proveedor_direccion: provMaster?.direccion || initialData.proveedor_direccion || '',
         fecha: initialData.fecha || getLocalDate(), 
         total: Number(initialData.total) || 0, 
-        estado: initialData.estado || 'A Pagar', 
+        estado: (initialData.estado === 'Pendiente' || !initialData.estado) ? 'A Pagar' : initialData.estado, 
         presupuesto_id: initialData.presupuesto_id ? Number(initialData.presupuesto_id) : null
       });
       setProviderSearch(initialData.proveedor || '');
