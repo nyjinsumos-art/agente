@@ -180,8 +180,6 @@ const App: React.FC = () => {
           const costoReal = Number(art?.costo || 0);
 
           const isDevolucion = cantidadNum < 0 || bultosNum < 0;
-          // Si es devolución pero la cantidad quedó en 0/positiva (ej. artículo sin unidad_bulto donde
-          // el usuario solo puso bultos negativos), forzamos cantidad negativa para que el total reste bien.
           const cantidadFinal = isDevolucion && cantidadNum >= 0 && bultosNum < 0
             ? -Math.abs(cantidadNum || bultosNum)
             : cantidadNum;
@@ -205,15 +203,10 @@ const App: React.FC = () => {
 
         for (const nombreProv in itemsByProvider) {
           const newItemsFromThisBudget = itemsByProvider[nombreProv];
-          
-          // Búsqueda robusta del proveedor: por nombre exacto o parcial si hubo edición
           const provObj = data.providers.find((p: any) => 
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
 
-          // Si no encontramos el proveedor por nombre (porque se editó), intentamos buscarlo en los artículos
-          // para ver si el artículo tiene un ID de proveedor (aunque el esquema actual usa nombres)
-          
           const existingOrder = (data.orders || []).find((o: any) => 
             (o.proveedor === nombreProv || (provObj && o.proveedor_id === provObj.id)) && o.fecha === targetDate
           );
@@ -461,9 +454,9 @@ const App: React.FC = () => {
                     currentPage={currentPage} 
                     onPageChange={setCurrentPage} 
                     beforeDateContent={
-                      <div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[100px] mr-2">
-                        <span className="text-[7px] font-black uppercase tracking-widest opacity-60">Total Día</span>
-                        <span className="text-[10px] font-black">$ {formatCurrency(totalVentasDia)}</span>
+                      <div className="bg-white/10 px-5 py-3 rounded-2xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[120px] mr-3 shadow-lg">
+                        <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Total Día</span>
+                        <span className="text-sm font-black">$ {formatCurrency(totalVentasDia)}</span>
                       </div>
                     }
                     afterAddContent={selectedBudgetIds.length > 0 && (<button onClick={() => { const selectedSales = data.budgets.filter((b: any) => selectedBudgetIds.includes(b.presupuesto_id || b.id)); generateSalesPDF(selectedSales, { companyData: data.empresa?.[0], printOnly: true }); }} className="h-11 px-4 bg-blue-600 text-white rounded-xl flex items-center justify-center gap-2 shadow-xl font-black text-[10px] uppercase active:scale-95 transition-all"><Printer size={18} /><span>Imprimir ({selectedBudgetIds.length})</span></button>)} 
@@ -486,9 +479,9 @@ const App: React.FC = () => {
                     currentPage={currentPage} 
                     onPageChange={setCurrentPage} 
                     beforeDateContent={
-                      <div className="bg-white/10 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[100px] mr-2">
-                        <span className="text-[7px] font-black uppercase tracking-widest opacity-60">Total Día</span>
-                        <span className="text-[10px] font-black">$ {formatCurrency(totalPedidosDia)}</span>
+                      <div className="bg-white/10 px-5 py-3 rounded-2xl border border-white/10 backdrop-blur-md flex flex-col items-center justify-center min-w-[120px] mr-3 shadow-lg">
+                        <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Total Día</span>
+                        <span className="text-sm font-black">$ {formatCurrency(totalPedidosDia)}</span>
                       </div>
                     }
                     afterAddContent={selectedOrderIds.length > 0 && (<button onClick={() => { const selectedOrders = data.orders.filter((o: any) => selectedOrderIds.includes(o.id)); generateOrderPDF(selectedOrders, { companyData: data.empresa?.[0], printOnly: true }); }} className="h-11 px-4 bg-blue-600 text-white rounded-xl flex items-center justify-center gap-2 shadow-xl font-black text-[10px] uppercase active:scale-95 transition-all"><Printer size={18} /><span>Imprimir ({selectedOrderIds.length})</span></button>)}
