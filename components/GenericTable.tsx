@@ -362,7 +362,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
                         </div>
                       ) : (
                         <div className="flex justify-end gap-2">
-                          {onAdd && <button onClick={() => onEdit && onEdit(row)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-all"><Edit size={16}/></button>}
+                          {onEdit && <button onClick={() => onEdit(row)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-all"><Edit size={16}/></button>}
                           {onDelete && <button onClick={() => onDelete(row)} className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-all"><Trash2 size={16}/></button>}
                         </div>
                       )}
