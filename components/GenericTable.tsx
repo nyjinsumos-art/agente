@@ -78,7 +78,6 @@ const GenericTable: React.FC<GenericTableProps> = ({
     const normalize = (s: string) => String(s || '').toLowerCase().trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, '');
     const normalizedCol = normalize(colName);
     
-    // Priorizamos los campos de modificación para la columna de fecha
     const modificationDate = row.fecha_modificacion || row.updated_at || row.created_at || row.fecha || '-';
 
     const manualMap: any = {
@@ -188,7 +187,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
       const isAPagar = val === 'A Pagar';
       
       return (
-        <span className={`px-3 py-1 rounded-full text-[10px] font-black tracking-widest ${colors[val] || 'bg-gray-100 text-gray-500'} flex items-center justify-center gap-1.5 min-w-[100px] ${(!isPendiente && !isAPagar) ? 'uppercase' : ''}`}>
+        <span className={`px-3 py-1.5 rounded-full text-[11px] font-black tracking-widest ${colors[val] || 'bg-gray-100 text-gray-500'} flex items-center justify-center gap-1.5 min-w-[110px] ${(!isPendiente && !isAPagar) ? 'uppercase' : ''}`}>
           {isPendiente ? 'Pendiente' : (isAPagar ? 'A Pagar' : String(displayText).toUpperCase())}
         </span>
       );
@@ -262,7 +261,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
       {isMobile ? (
         <div className="space-y-4 px-1">
           {enableSelection && paginatedData.length > 0 && (
-            <button onClick={toggleSelectAll} className={`w-full py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${allPageSelected ? 'bg-emerald-600 text-white' : 'bg-white text-slate-500 border border-slate-200'}`}>
+            <button onClick={toggleSelectAll} className={`w-full py-3.5 rounded-2xl font-black text-[12px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${allPageSelected ? 'bg-emerald-600 text-white' : 'bg-white text-slate-500 border border-slate-200'}`}>
               {allPageSelected ? <CheckSquare size={18}/> : somePageSelected ? <MinusSquare size={18}/> : <Square size={18}/>}
               {allPageSelected ? 'Desmarcar Todos' : 'Marcar Todos'}
             </button>
@@ -277,8 +276,8 @@ const GenericTable: React.FC<GenericTableProps> = ({
               <div key={rowId} className={`bg-white p-6 rounded-[2.5rem] shadow-xl border-2 transition-all ${isSelected ? 'border-emerald-500 bg-emerald-50/20' : 'border-black/5'}`}>
                 <div className="flex justify-between items-start mb-5 pb-4 border-b border-slate-50">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    {enableSelection && <button onClick={() => toggleSelectRow(rowId)} className="text-emerald-600 shrink-0">{isSelected ? <CheckSquare size={26}/> : <Square size={26} className="text-slate-200"/>}</button>}
-                    <h3 className="font-black text-slate-800 uppercase text-base leading-tight">
+                    {enableSelection && <button onClick={() => toggleSelectRow(rowId)} className="text-emerald-600 shrink-0">{isSelected ? <CheckSquare size={28}/> : <Square size={28} className="text-slate-200"/>}</button>}
+                    <h3 className="font-black text-slate-800 uppercase text-lg leading-tight">
                       {findValueByColumnName(row, columns[0])}
                     </h3>
                   </div>
@@ -286,17 +285,17 @@ const GenericTable: React.FC<GenericTableProps> = ({
                     {status === 'Saldo Pasado' ? (
                        <div className="px-4 py-2 bg-rose-600 text-white rounded-2xl border border-rose-700 flex items-center gap-2">
                           <ArrowRightCircle size={14} />
-                          <span className="text-[10px] font-black uppercase tracking-widest">Siguiente Boleta</span>
+                          <span className="text-[11px] font-black uppercase tracking-widest">Siguiente Boleta</span>
                        </div>
                     ) : isBlocked ? (
                       <div className="px-4 py-2 bg-emerald-600 text-white rounded-2xl border border-emerald-700 flex items-center gap-2">
                          <CheckCircle2 size={14} />
-                         <span className="text-[10px] font-black uppercase tracking-widest">Finalizado</span>
+                         <span className="text-[11px] font-black uppercase tracking-widest">Finalizado</span>
                       </div>
                     ) : (
                       <>
-                        {onEdit && <button onClick={() => onEdit(row)} className="p-3.5 bg-blue-50 text-blue-600 rounded-2xl shadow-sm"><Edit size={20}/></button>}
-                        {onDelete && <button onClick={() => onDelete(row)} className="p-3.5 bg-rose-50 text-rose-600 rounded-2xl shadow-sm"><Trash2 size={20}/></button>}
+                        {onEdit && <button onClick={() => onEdit(row)} className="p-3.5 bg-blue-50 text-blue-600 rounded-2xl shadow-sm"><Edit size={22}/></button>}
+                        {onDelete && <button onClick={() => onDelete(row)} className="p-3.5 bg-rose-50 text-rose-600 rounded-2xl shadow-sm"><Trash2 size={22}/></button>}
                       </>
                     )}
                   </div>
@@ -305,9 +304,9 @@ const GenericTable: React.FC<GenericTableProps> = ({
                   {columns.slice(1).map((col, cIdx) => {
                     const customCell = renderCell ? renderCell(row, col) : undefined;
                     return (
-                      <div key={cIdx} className="bg-slate-50/80 px-4 py-3 rounded-2xl border border-slate-100 flex items-center justify-between">
-                        <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest shrink-0 mr-4">{col}</span>
-                        <span className="text-[12px] font-black text-slate-700 uppercase text-right">
+                      <div key={cIdx} className="bg-slate-50/80 px-4 py-3.5 rounded-2xl border border-slate-100 flex items-center justify-between">
+                        <span className="text-[12px] font-black text-slate-400 uppercase tracking-widest shrink-0 mr-4">{col}</span>
+                        <span className="text-[14px] font-black text-slate-700 uppercase text-right">
                           {customCell !== undefined ? customCell : formatCellValue(findValueByColumnName(row, col), col)}
                         </span>
                       </div>
@@ -363,7 +362,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
                         </div>
                       ) : (
                         <div className="flex justify-end gap-2">
-                          {onEdit && <button onClick={() => onEdit(row)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-all"><Edit size={16}/></button>}
+                          {onAdd && <button onClick={() => onEdit && onEdit(row)} className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-all"><Edit size={16}/></button>}
                           {onDelete && <button onClick={() => onDelete(row)} className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition-all"><Trash2 size={16}/></button>}
                         </div>
                       )}
@@ -385,7 +384,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
             {!isFirst ? (
               <button onClick={() => handlePageChange(currentPage - 1)} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all"><ChevronLeft size={20}/></button>
             ) : <div className="w-[52px]" aria-hidden="true" />}
-            <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Página {currentPage} de {totalPages}</span>
+            <span className="text-[12px] font-black text-slate-400 uppercase tracking-widest">Página {currentPage} de {totalPages}</span>
             {!isLast ? (
               <button onClick={() => handlePageChange(currentPage + 1)} className="p-4 bg-white rounded-2xl shadow-md text-emerald-700 active:scale-90 transition-all"><ChevronRight size={20}/></button>
             ) : <div className="w-[52px]" aria-hidden="true" />}

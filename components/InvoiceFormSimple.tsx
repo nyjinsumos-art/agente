@@ -269,7 +269,7 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
         <header className="px-6 py-4 flex justify-between items-center bg-[#2D3132] text-white shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-1.5 bg-[#417646] rounded-md shadow-sm"><Package size={16} /></div>
-            <h2 className="text-[10px] font-black uppercase tracking-[0.2em] leading-none">Ventas y Presupuestos</h2>
+            <h2 className="text-[11px] font-black uppercase tracking-[0.2em] leading-none">Ventas y Presupuestos</h2>
           </div>
           <button onClick={onCancel} className="p-1 hover:bg-white/10 rounded-full transition-colors"><X size={20}/></button>
         </header>
@@ -277,31 +277,31 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
         <div className="p-4 lg:p-6 space-y-6 overflow-y-auto scrollbar-hide flex-1">
           <div className="bg-white p-4 rounded-xl shadow-sm grid grid-cols-2 lg:grid-cols-5 gap-4">
              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase">Tipo</label>
-                <select value={formData.tipo} onChange={e => { setFormData({...formData, tipo: e.target.value}); setIsDirty(true); }} disabled={isLocked} className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-black text-[10px] outline-none">
+                <label className="text-[11px] font-black text-slate-400 uppercase">Tipo</label>
+                <select value={formData.tipo} onChange={e => { setFormData({...formData, tipo: e.target.value}); setIsDirty(true); }} disabled={isLocked} className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg font-black text-[12px] outline-none">
                   <option value="Presupuesto">Presupuesto</option>
                   <option value="Venta">Venta</option>
                 </select>
              </div>
              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase">Número</label>
-                <div className="w-full px-3 py-2 bg-blue-50 text-blue-600 rounded-lg font-black text-[10px]">{formData.numero || 'AUTO'}</div>
+                <label className="text-[11px] font-black text-slate-400 uppercase">Número</label>
+                <div className="w-full px-3 py-2.5 bg-blue-50 text-blue-600 rounded-lg font-black text-[12px]">{formData.numero || 'AUTO'}</div>
              </div>
              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase">Fecha</label>
-                <input type="date" value={formData.fecha} onChange={e => { setFormData({...formData, fecha: e.target.value}); setIsDirty(true); }} disabled={isLocked} className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-black text-[10px]" />
+                <label className="text-[11px] font-black text-slate-400 uppercase">Fecha</label>
+                <input type="date" value={formData.fecha} onChange={e => { setFormData({...formData, fecha: e.target.value}); setIsDirty(true); }} disabled={isLocked} className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg font-black text-[12px]" />
              </div>
              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase">Pago</label>
-                <select value={formData.condicion} onChange={e => { setFormData({...formData, condicion: e.target.value}); setIsDirty(true); }} disabled={isLocked} className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-black text-[10px]">
+                <label className="text-[11px] font-black text-slate-400 uppercase">Pago</label>
+                <select value={formData.condicion} onChange={e => { setFormData({...formData, condicion: e.target.value}); setIsDirty(true); }} disabled={isLocked} className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg font-black text-[12px]">
                   <option value="Contado">Contado</option>
                   <option value="Transferencia">Transferencia</option>
                   <option value="Cta. Cte.">Cta. Cte.</option>
                 </select>
              </div>
              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase">Estado</label>
-                <select value={formData.estado} onChange={e => handleStatusChange(e.target.value)} disabled={isLocked} className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-black text-[10px] outline-none">
+                <label className="text-[11px] font-black text-slate-400 uppercase">Estado</label>
+                <select value={formData.estado} onChange={e => handleStatusChange(e.target.value)} disabled={isLocked} className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg font-black text-[12px] outline-none">
                   <option value="Pendiente">Pendiente</option>
                   <option value="Firmado">Firmado</option>
                   <option value="Cobrado">Cobrado</option>
@@ -312,12 +312,12 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
 
           <div className="bg-white p-4 rounded-xl shadow-sm">
             <div className="relative" ref={clientSearchRef}>
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Dirección de Entrega / Cliente (Editable)</label>
-              <input type="text" value={clientSearch} disabled={isLocked} onFocus={() => !isLocked && setShowClientResults(true)} onChange={(e) => { setClientSearch(e.target.value); setFormData(prev => ({...prev, cliente: e.target.value})); setShowClientResults(true); setIsDirty(true); }} placeholder="Buscar cliente o escribir dirección..." className="w-full px-4 py-3 border border-slate-200 rounded-xl font-black text-[10px]" />
+              <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Dirección de Entrega / Cliente (Editable)</label>
+              <input type="text" value={clientSearch} disabled={isLocked} onFocus={() => !isLocked && setShowClientResults(true)} onChange={(e) => { setClientSearch(e.target.value); setFormData(prev => ({...prev, cliente: e.target.value})); setShowClientResults(true); setIsDirty(true); }} placeholder="Buscar cliente o escribir dirección..." className="w-full px-4 py-3.5 border border-slate-200 rounded-xl font-black text-[12px]" />
               {showClientResults && filteredClients.length > 0 && !isLocked && (
                 <div className="absolute left-0 right-0 top-full mt-1 z-[150] bg-white rounded-xl shadow-2xl border max-h-[250px] overflow-y-auto">
                   {filteredClients.map((c: any) => (
-                    <button key={c.id} onClick={() => selectClient(c)} className="w-full text-left p-3 hover:bg-emerald-50 border-b text-[10px] font-black uppercase">
+                    <button key={c.id} onClick={() => selectClient(c)} className="w-full text-left p-4 hover:bg-emerald-50 border-b text-[12px] font-black uppercase">
                       {c.razon_social} {c.nombre_comercial ? `(${c.nombre_comercial})` : ''} - {c.direccion || 'S/D'}
                     </button>
                   ))}
@@ -328,14 +328,14 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
 
           <div className="bg-[#417646] p-6 rounded-xl shadow-xl space-y-4">
              <div className="relative" ref={productSearchRef}>
-              <input type="text" value={productSearch} disabled={isLocked} onChange={(e) => { setProductSearch(e.target.value); setShowProductResults(true); }} onFocus={() => !isLocked && setShowProductResults(true)} placeholder="BUSCAR PRODUCTOS (A-Z)..." className="w-full px-4 py-4 bg-white rounded-xl font-black text-[11px]" />
+              <input type="text" value={productSearch} disabled={isLocked} onChange={(e) => { setProductSearch(e.target.value); setShowProductResults(true); }} onFocus={() => !isLocked && setShowProductResults(true)} placeholder="BUSCAR PRODUCTOS (A-Z)..." className="w-full px-4 py-4 bg-white rounded-xl font-black text-[13px]" />
               {showProductResults && !isLocked && (
                 <div className="absolute left-0 right-0 top-full mt-2 z-[99999] bg-white rounded-xl shadow-2xl border max-h-[300px] overflow-y-auto">
-                  <button onClick={() => { setProductSearch('CARGA MANUAL...'); setSelection({ id: 'manual_blank', price: 0, qty: 1, bultos: '', disc: 0 }); setShowProductResults(false); }} className="w-full text-left p-4 bg-blue-50 font-black text-[11px] text-blue-700">+ AGREGAR ITEM MANUAL</button>
+                  <button onClick={() => { setProductSearch('CARGA MANUAL...'); setSelection({ id: 'manual_blank', price: 0, qty: 1, bultos: '', disc: 0 }); setShowProductResults(false); }} className="w-full text-left p-4 bg-blue-50 font-black text-[12px] text-blue-700">+ AGREGAR ITEM MANUAL</button>
                   {articles.filter((a:any) => a.descripcion.toLowerCase().includes(productSearch.toLowerCase())).slice(0,30).map((a: any) => (
                     <button key={a.id} onClick={() => { setProductSearch(a.descripcion); const ub = Number(a.unidad_bulto) || 0; setSelection({ id: String(a.id), price: Number(a.precio_venta) || 0, qty: ub > 0 ? ub : 1, bultos: ub > 0 ? 1 : '', disc: 0 }); setShowProductResults(false); }} className="w-full text-left p-4 hover:bg-emerald-50 border-b flex justify-between items-center">
-                      <span className="text-[11px] font-black uppercase">{a.descripcion}</span>
-                      <span className="text-[10px] font-black text-emerald-600">$ {formatCurrency(Number(a.precio_venta))}</span>
+                      <span className="text-[12px] font-black uppercase">{a.descripcion}</span>
+                      <span className="text-[11px] font-black text-emerald-600">$ {formatCurrency(Number(a.precio_venta))}</span>
                     </button>
                   ))}
                 </div>
@@ -344,7 +344,7 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
             <div className="grid grid-cols-4 gap-4">
               {[{ label: 'BULTOS', field: 'bultos', val: selection.bultos },{ label: 'UNIDADES', field: 'qty', val: selection.qty },{ label: 'P. UNIT.', field: 'price', val: selection.price },{ label: 'DESC. %', field: 'disc', val: selection.disc }].map(inp => ( 
                 <div key={inp.field} className="text-center space-y-2">
-                  <label className="text-[10px] font-black text-white/70 uppercase block">{inp.label}</label>
+                  <label className="text-[11px] font-black text-white/70 uppercase block">{inp.label}</label>
                   <input type="text" value={inp.val} disabled={isLocked} onChange={e => {
                       const rawVal = e.target.value;
                       const val = rawVal === '' ? '' : Number(rawVal); 
@@ -359,27 +359,27 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
                           setSelection({...selection, qty: val, bultos: (ub > 0 && numQty % ub === 0) ? numQty / ub : ''});
                         } else setSelection({...selection, [inp.field]: val});
                       } else setSelection({...selection, [inp.field]: val}); 
-                    }} className="w-full py-3 bg-white rounded-xl font-black text-center text-xs" />
+                    }} className="w-full py-3.5 bg-white rounded-xl font-black text-center text-sm" />
                 </div>
               ))}
             </div>
-            <button onClick={handleInsertItem} disabled={!selection.id || isLocked} className="w-full py-4 bg-slate-900/60 text-white rounded-xl font-black text-[10px] uppercase tracking-widest active:scale-95">INSERTAR EN LISTADO</button>
+            <button onClick={handleInsertItem} disabled={!selection.id || isLocked} className="w-full py-4.5 bg-slate-900/60 text-white rounded-xl font-black text-[12px] uppercase tracking-widest active:scale-95">INSERTAR EN LISTADO</button>
           </div>
 
           <div className="space-y-2 pb-32">
             {items.map((it, idx) => (
-              <div key={idx} draggable={!isLocked} onDragStart={() => handleDragStart(idx)} onDragOver={(e) => handleDragOver(e, idx)} onDragEnd={handleDragEnd} className={`bg-white p-3 lg:px-6 lg:py-2 rounded-xl border flex flex-col lg:flex-row items-center gap-3 transition-all ${draggedIndex === idx ? 'opacity-30 scale-95 border-emerald-500' : 'border-black/5 hover:border-emerald-200'}`}>
+              <div key={idx} draggable={!isLocked} onDragStart={() => handleDragStart(idx)} onDragOver={(e) => handleDragOver(e, idx)} onDragEnd={handleDragEnd} className={`bg-white p-4 lg:px-6 lg:py-2 rounded-xl border flex flex-col lg:flex-row items-center gap-3 transition-all ${draggedIndex === idx ? 'opacity-30 scale-95 border-emerald-500' : 'border-black/5 hover:border-emerald-200'}`}>
                 <div className="flex flex-1 items-center gap-3 min-w-0 w-full">
-                    <GripVertical size={20} className="text-slate-300 cursor-grab shrink-0" />
-                    <textarea value={it.descripcion} onChange={e => updateItemField(idx, 'descripcion', e.target.value)} disabled={isLocked} rows={1} className="flex-1 font-black text-xs uppercase bg-transparent outline-none text-slate-800 resize-none py-1" />
+                    <GripVertical size={22} className="text-slate-300 cursor-grab shrink-0" />
+                    <textarea value={it.descripcion} onChange={e => updateItemField(idx, 'descripcion', e.target.value)} disabled={isLocked} rows={1} className="flex-1 font-black text-sm uppercase bg-transparent outline-none text-slate-800 resize-none py-1" />
                 </div>
                 <div className="flex flex-wrap lg:flex-nowrap items-center justify-between lg:justify-end gap-2 lg:gap-4 w-full lg:w-auto shrink-0">
-                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[8px] font-black text-slate-400 uppercase">Bult:</span><input type="text" value={it.bultos} onChange={e => updateItemField(idx, 'bultos', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-xs bg-slate-50 lg:bg-transparent p-1.5 lg:p-0 rounded-md outline-none" /></div>
-                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[8px] font-black text-slate-400 uppercase">Unid:</span><input type="text" value={it.cantidad} onChange={e => updateItemField(idx, 'cantidad', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-xs bg-slate-50 lg:bg-transparent p-1.5 lg:p-0 rounded-md outline-none" /></div>
-                    <div className="flex items-center gap-1 w-[48%] lg:w-24"><span className="lg:hidden text-[8px] font-black text-slate-400 uppercase">Prec:</span><input type="number" value={it.precioUnitario} onChange={e => updateItemField(idx, 'precioUnitario', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-xs bg-slate-50 lg:bg-transparent p-1.5 lg:p-0 rounded-md outline-none" /></div>
-                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[8px] font-black text-slate-400 uppercase">Desc%:</span><input type="number" value={it.descuento} onChange={e => updateItemField(idx, 'descuento', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-xs bg-slate-50 lg:bg-transparent p-1.5 lg:p-0 rounded-md outline-none" /></div>
-                    <div className="w-full lg:w-28 text-right lg:pr-2"><p className="font-black text-xs lg:text-sm text-emerald-700">$ {formatCurrency(Number(it.totalLinea))}</p></div>
-                    <button onClick={() => { setItems(items.filter((_, i) => i !== idx)); setIsDirty(true); }} disabled={isLocked} className="p-2 text-rose-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all shrink-0"><Trash2 size={16} /></button>
+                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Bult:</span><input type="text" value={it.bultos} onChange={e => updateItemField(idx, 'bultos', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none" /></div>
+                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Unid:</span><input type="text" value={it.cantidad} onChange={e => updateItemField(idx, 'cantidad', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none" /></div>
+                    <div className="flex items-center gap-1 w-[48%] lg:w-24"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Prec:</span><input type="number" value={it.precioUnitario} onChange={e => updateItemField(idx, 'precioUnitario', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none" /></div>
+                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Desc%:</span><input type="number" value={it.descuento} onChange={e => updateItemField(idx, 'descuento', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none" /></div>
+                    <div className="w-full lg:w-28 text-right lg:pr-2"><p className="font-black text-sm lg:text-base text-emerald-700">$ {formatCurrency(Number(it.totalLinea))}</p></div>
+                    <button onClick={() => { setItems(items.filter((_, i) => i !== idx)); setIsDirty(true); }} disabled={isLocked} className="p-2.5 text-rose-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all shrink-0"><Trash2 size={18} /></button>
                 </div>
               </div>
             ))}
@@ -390,7 +390,7 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
             <div className="flex flex-wrap items-center justify-around flex-1 gap-4 lg:gap-12 w-full">
                 <div className="flex items-center gap-4">
                     <span className="text-base font-black text-slate-400 uppercase tracking-widest">Subtotal</span>
-                    <span className="text-base font-black text-slate-800 tracking-tighter">$ {formatCurrency(subtotal)}</span>
+                    <span className="text-lg font-black text-slate-800 tracking-tighter">$ {formatCurrency(subtotal)}</span>
                 </div>
                 
                 <div className="flex items-center gap-4">
@@ -400,22 +400,22 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
                       value={formData.descuento_global} 
                       disabled={isLocked} 
                       onChange={e => { setFormData({...formData, descuento_global: Number(e.target.value)}); setIsDirty(true); }} 
-                      className="w-20 py-2 bg-slate-50 border border-slate-200 rounded-xl text-center font-black text-base outline-none focus:border-emerald-500" 
+                      className="w-24 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-center font-black text-lg outline-none focus:border-emerald-500" 
                     />
                 </div>
 
-                <div className="flex items-center gap-4 bg-emerald-50 px-8 py-3 rounded-2xl border border-emerald-100">
+                <div className="flex items-center gap-4 bg-emerald-50 px-8 py-3.5 rounded-2xl border border-emerald-100">
                     <span className="text-base font-black text-emerald-600 uppercase tracking-widest">Total Final</span>
-                    <span className="text-base font-black text-emerald-700 tracking-tighter">$ {formatCurrency(totalFinal)}</span>
+                    <span className="text-xl lg:text-2xl font-black text-emerald-700 tracking-tighter">$ {formatCurrency(totalFinal)}</span>
                 </div>
             </div>
 
             <button 
               onClick={() => handleSimpleSave()} 
               disabled={items.length === 0 || isSaving || (!isDirty && !isLocked)} 
-              className="w-full md:w-auto md:px-14 py-5 bg-slate-900 text-emerald-400 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
+              className="w-full md:w-auto md:px-14 py-5.5 bg-slate-900 text-emerald-400 rounded-2xl font-black text-[13px] uppercase tracking-widest shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
             >
-              {isSaving ? <Loader2 className="animate-spin" size={18} /> : <CheckCircle2 size={18} />}
+              {isSaving ? <Loader2 className="animate-spin" size={20} /> : <CheckCircle2 size={20} />}
               {isLocked ? 'Cerrar Formulario' : 'Confirmar Venta'}
             </button>
         </footer>
