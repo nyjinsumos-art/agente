@@ -169,12 +169,10 @@ const App: React.FC = () => {
       
       let currentOrdersState = data.orders || [];
 
-      // PASO 1: Si es un presupuesto existente que se está editando, limpiar rastros en pedidos
       if (isBudget && budgetId) {
         currentOrdersState = await cleanupOrdersFromBudget(budgetId);
       }
 
-      // PASO 2: Guardar el presupuesto con sus nuevos datos
       const result = await safeFetch(`${API_URL}?action=save&table=${table}&admin_id=${session.admin_id}`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' }, 
@@ -183,7 +181,6 @@ const App: React.FC = () => {
       
       if (result.error) throw new Error(result.error);
 
-      // PASO 3: Si no está anulado, distribuir los ítems en los pedidos de la NUEVA fecha
       if (isBudget && payload.estado !== 'Anulado' && (payload.tipo === 'Venta' || payload.tipo === 'Presupuesto')) {
         const pId = result.last_id || budgetId;
         const targetDate = String(payload.fecha || '').split(' ')[0] || getArgentinaDate();
@@ -201,15 +198,12 @@ const App: React.FC = () => {
           const art = data.articles.find((a: any) => String(a.id) === String(item.articleId));
           const costoReal = Number(art?.costo || 0);
 
-          // Lógica de devolución mejorada: si el total o la cantidad son negativos, es devolución
           const isDevolucion = cantidadNum < 0 || bultosNum < 0 || totalLineaNum < 0;
           
-          // Aseguramos que la cantidad sea negativa si es una devolución/descuento
           let cantidadFinal = cantidadNum;
           if (isDevolucion && cantidadNum > 0) {
             cantidadFinal = -cantidadNum;
           } else if (isDevolucion && cantidadNum === 0 && bultosNum < 0) {
-            // Caso especial: solo bultos negativos
             cantidadFinal = -Math.abs(Number(art?.unidad_bulto || 1));
           }
 
@@ -260,11 +254,9 @@ const App: React.FC = () => {
             finalItems = newItemsFromThisBudget;
           }
 
-          // Consolidación estricta: unificamos por ID de artículo para que las devoluciones resten de las ventas
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
             const itCantidad = Number(it.cantidad) || 0;
-            // Usamos la misma clave para ventas y devoluciones del mismo artículo para que se resten
             const key = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase().replace(/^DEVOLUCION\s+/i, '')}`;
             
             if (mergedItemsMap.has(key)) {
@@ -276,7 +268,6 @@ const App: React.FC = () => {
               const sumBultos = b1 + b2;
               existing.bultos = sumBultos !== 0 ? sumBultos : '';
               
-              // Actualizar descripción según el resultado neto
               if (existing.cantidad < 0 && !existing.descripcion.toUpperCase().startsWith('DEVOLUCION')) {
                 existing.descripcion = `DEVOLUCION ${existing.descripcion}`;
               } else if (existing.cantidad >= 0 && existing.descripcion.toUpperCase().startsWith('DEVOLUCION')) {
@@ -486,7 +477,7 @@ const App: React.FC = () => {
                     onDelete={(it) => handleDelete('presupuestos', it.presupuesto_id || it.id)}
                     enableDateFilter={true} 
                     selectedDate={selectedVentaDate} 
-                    onDateChange={setSelectedVentaDate} 
+                    onDateChange={(d) => { setSelectedVentaDate(d); setCurrentPage(1); syncData(); }} 
                     enableSelection={true} 
                     selectedIds={selectedBudgetIds} 
                     onSelectionChange={setSelectedBudgetIds} 
@@ -511,7 +502,7 @@ const App: React.FC = () => {
                     onDelete={(it) => handleDelete('pedidos', it.id)}
                     enableDateFilter={true} 
                     selectedDate={selectedOrderDate} 
-                    onDateChange={setSelectedOrderDate} 
+                    onDateChange={(d) => { setSelectedOrderDate(d); setCurrentPage(1); syncData(); }} 
                     showSearch={true} 
                     enableSelection={true} 
                     selectedIds={selectedOrderIds} 
