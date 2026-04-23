@@ -119,10 +119,10 @@ const App: React.FC = () => {
   useEffect(() => { if (session?.admin_id) syncData(); }, [session, syncData]);
 
   const cleanupOrdersFromBudget = async (budgetId: any) => {
-    if (!session?.admin_id || !budgetId) return;
+    if (!session?.admin_id || !budgetId) return data.orders || [];
     
-    // Identificar órdenes que contienen ítems vinculados a este presupuesto (en cualquier fecha)
-    const ordersToProcess = (data.orders || []).filter((o: any) => {
+    let currentOrders = [...(data.orders || [])];
+    const ordersToProcess = currentOrders.filter((o: any) => {
       let items = [];
       try { 
         items = typeof o.items === 'string' ? JSON.parse(o.items) : (Array.isArray(o.items) ? o.items : []); 
@@ -139,24 +139,25 @@ const App: React.FC = () => {
         items = typeof order.items === 'string' ? JSON.parse(order.items) : (Array.isArray(order.items) ? order.items : []); 
       } catch(e) { items = []; }
 
-      // Filtrar para quitar solo los ítems de este presupuesto
       const remainingItems = items.filter((it: any) => 
         !it.origin_presupuesto_id || String(it.origin_presupuesto_id) !== String(budgetId)
       );
 
       if (remainingItems.length === 0) {
-        // Si no quedan ítems, eliminar la orden de compra
         await safeFetch(`${API_URL}?action=delete&table=pedidos&id=${order.id}&admin_id=${session.admin_id}`);
+        currentOrders = currentOrders.filter(o => String(o.id) !== String(order.id));
       } else {
-        // Si quedan ítems de otros presupuestos, actualizar el total y la lista
         const newTotal = remainingItems.reduce((sum: number, i: any) => sum + (Number(i.total_costo || i.totalLinea) || 0), 0);
+        const updatedOrder = { ...order, items: remainingItems, total: Math.round(newTotal * 100) / 100 };
         await safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...order, items: remainingItems, total: Math.round(newTotal * 100) / 100 })
+          body: JSON.stringify(updatedOrder)
         });
+        currentOrders = currentOrders.map(o => String(o.id) === String(order.id) ? updatedOrder : o);
       }
     }
+    return currentOrders;
   };
 
   const handleSave = async (table: string, payload: any) => {
@@ -166,12 +167,14 @@ const App: React.FC = () => {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
       const budgetId = payload.presupuesto_id || payload.id;
       
+      let currentOrdersState = data.orders || [];
+
       // PASO 1: Si es un presupuesto existente que se está editando, limpiar rastros en pedidos de CUALQUIER fecha
       if (isBudget && budgetId) {
-        await cleanupOrdersFromBudget(budgetId);
+        currentOrdersState = await cleanupOrdersFromBudget(budgetId);
       }
 
-      // PASO 2: Guardar el presupuesto con sus nuevos datos (incluyendo la nueva fecha)
+      // PASO 2: Guardar el presupuesto con sus nuevos datos
       const result = await safeFetch(`${API_URL}?action=save&table=${table}&admin_id=${session.admin_id}`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' }, 
@@ -183,7 +186,6 @@ const App: React.FC = () => {
       // PASO 3: Si no está anulado, distribuir los ítems en los pedidos de la NUEVA fecha
       if (isBudget && payload.estado !== 'Anulado' && (payload.tipo === 'Venta' || payload.tipo === 'Presupuesto')) {
         const pId = result.last_id || budgetId;
-        // Normalizamos la fecha del presupuesto para asegurar que se use la correcta
         const targetDate = String(payload.fecha || '').split(' ')[0] || getArgentinaDate();
         
         const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
@@ -225,8 +227,8 @@ const App: React.FC = () => {
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
 
-          // Buscar orden de compra existente en la NUEVA fecha (comparando solo la parte de la fecha)
-          const existingOrder = (data.orders || []).find((o: any) => 
+          // Buscar orden de compra existente en la NUEVA fecha usando el estado actualizado
+          const existingOrder = currentOrdersState.find((o: any) => 
             (o.proveedor === nombreProv || (provObj && o.proveedor_id === provObj.id)) && 
             String(o.fecha || '').split(' ')[0] === targetDate
           );
@@ -242,7 +244,7 @@ const App: React.FC = () => {
                 : (Array.isArray(existingOrder.items) ? existingOrder.items : []);
             } catch(e) { currentOrderItems = []; }
             
-            // Filtrar para no duplicar si por alguna razón ya estaban
+            // Filtrar para no duplicar (usando el pId actual)
             const itemsFromOtherSources = currentOrderItems.filter((it: any) => 
               !it.origin_presupuesto_id || String(it.origin_presupuesto_id) !== String(pId)
             );
@@ -254,8 +256,7 @@ const App: React.FC = () => {
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
             const itCantidad = Number(it.cantidad) || 0;
-            const itBultos = (it.bultos === '' || it.bultos === null || it.bultos === undefined) ? 0 : Number(it.bultos) || 0;
-            const esDevolucion = itCantidad < 0 || itBultos < 0 || it.isDevolucion === true || String(it.descripcion || '').trim().toUpperCase().startsWith('DEVOLUCION');
+            const esDevolucion = itCantidad < 0 || it.isDevolucion === true || String(it.descripcion || '').trim().toUpperCase().startsWith('DEVOLUCION');
             const baseKey = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase()}`;
             const key = esDevolucion ? `${baseKey}_dev` : baseKey;
             
@@ -282,7 +283,6 @@ const App: React.FC = () => {
             items: consolidatedItems,       
             total: Math.round(totalConsolidado * 100) / 100,
             fecha: targetDate,
-            presupuesto_id: pId,
             estado: (existingOrder && existingOrder.estado !== 'Pendiente') ? existingOrder.estado : 'A Pagar', 
             proveedor_direccion: provObj?.direccion || (existingOrder?.proveedor_direccion || ""),
             proveedor_telefono: provObj?.telefono || (existingOrder?.proveedor_telefono || ""),
