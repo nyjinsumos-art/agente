@@ -1,6 +1,6 @@
 <?php
 /**
- * GESTOR_MAS - API Bridge v165 (Smart Column Filtering)
+ * GESTOR_MAS - API Bridge v166 (Composite Key Support for Config)
  */
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
@@ -33,7 +33,7 @@ try {
     $adminId = $_GET['admin_id'] ?? $input['admin_id'] ?? '';
 
     if ($action === 'test') {
-        endWithJson(["status" => "ok", "v" => 165, "db" => "connected"]);
+        endWithJson(["status" => "ok", "v" => 166, "db" => "connected"]);
     }
 
     if ($action === 'login') {
@@ -133,18 +133,19 @@ try {
             }
         }
 
-        if ($id && $requestedTable !== 'empresa' && $id !== 'null' && $id !== '') {
+        if ($id && !in_array($requestedTable, ['empresa', 'configuracion']) && $id !== 'null' && $id !== '') {
             $colsArr = [];
             foreach ($filteredData as $key => $val) $colsArr[] = "`$key` = ?";
             $stmt = $pdo->prepare("UPDATE `$tableName` SET " . implode(', ', $colsArr) . " WHERE `$pk` = ? AND admin_id = ?");
             $stmt->execute(array_merge(array_values($filteredData), [$id, $adminId]));
             endWithJson(["status" => "success", "updated" => $id]);
         } else {
-            if ($requestedTable === 'empresa') $pdo->prepare("DELETE FROM empresa WHERE admin_id = ?")->execute([$adminId]);
+            // Para empresa y configuracion usamos REPLACE INTO para manejar claves primarias/únicas
+            $verb = ($requestedTable === 'empresa' || $requestedTable === 'configuracion') ? "REPLACE" : "INSERT";
             $cols = array_keys($filteredData);
             $escapedCols = array_map(function($c) { return "`$c`"; }, $cols);
             $placeholders = array_fill(0, count($cols), '?');
-            $stmt = $pdo->prepare("INSERT INTO `$tableName` (" . implode(', ', $escapedCols) . ") VALUES (" . implode(', ', $placeholders) . ")");
+            $stmt = $pdo->prepare("$verb INTO `$tableName` (" . implode(', ', $escapedCols) . ") VALUES (" . implode(', ', $placeholders) . ")");
             $stmt->execute(array_values($filteredData));
             endWithJson(["status" => "success", "last_id" => $pdo->lastInsertId()]);
         }
