@@ -169,7 +169,7 @@ const App: React.FC = () => {
       
       let currentOrdersState = data.orders || [];
 
-      // PASO 1: Si es un presupuesto existente que se está editando, limpiar rastros en pedidos de CUALQUIER fecha
+      // PASO 1: Si es un presupuesto existente que se está editando, limpiar rastros en pedidos
       if (isBudget && budgetId) {
         currentOrdersState = await cleanupOrdersFromBudget(budgetId);
       }
@@ -191,7 +191,9 @@ const App: React.FC = () => {
         const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
           const cantidadNum = Number(item.cantidad) || 0;
           const bultosNum = (item.bultos === '' || item.bultos === null || item.bultos === undefined) ? 0 : Number(item.bultos) || 0;
-          if (cantidadNum === 0 && bultosNum === 0) return acc;
+          const totalLineaNum = Number(item.totalLinea) || 0;
+          
+          if (cantidadNum === 0 && bultosNum === 0 && totalLineaNum === 0) return acc;
 
           const nombreProv = item.proveedor || "Sin Proveedor";
           if (!acc[nombreProv]) acc[nombreProv] = [];
@@ -199,10 +201,17 @@ const App: React.FC = () => {
           const art = data.articles.find((a: any) => String(a.id) === String(item.articleId));
           const costoReal = Number(art?.costo || 0);
 
-          const isDevolucion = cantidadNum < 0 || bultosNum < 0;
-          const cantidadFinal = isDevolucion && cantidadNum >= 0 && bultosNum < 0
-            ? -Math.abs(cantidadNum || bultosNum)
-            : cantidadNum;
+          // Lógica de devolución mejorada: si el total o la cantidad son negativos, es devolución
+          const isDevolucion = cantidadNum < 0 || bultosNum < 0 || totalLineaNum < 0;
+          
+          // Aseguramos que la cantidad sea negativa si es una devolución/descuento
+          let cantidadFinal = cantidadNum;
+          if (isDevolucion && cantidadNum > 0) {
+            cantidadFinal = -cantidadNum;
+          } else if (isDevolucion && cantidadNum === 0 && bultosNum < 0) {
+            // Caso especial: solo bultos negativos
+            cantidadFinal = -Math.abs(Number(art?.unidad_bulto || 1));
+          }
 
           const descripcionOriginal = String(item.descripcion || '').trim();
           const descripcionFinal = isDevolucion && !descripcionOriginal.toUpperCase().startsWith('DEVOLUCION')
@@ -227,7 +236,6 @@ const App: React.FC = () => {
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
 
-          // Buscar orden de compra existente en la NUEVA fecha usando el estado actualizado
           const existingOrder = currentOrdersState.find((o: any) => 
             (o.proveedor === nombreProv || (provObj && o.proveedor_id === provObj.id)) && 
             String(o.fecha || '').split(' ')[0] === targetDate
@@ -244,7 +252,6 @@ const App: React.FC = () => {
                 : (Array.isArray(existingOrder.items) ? existingOrder.items : []);
             } catch(e) { currentOrderItems = []; }
             
-            // Filtrar para no duplicar (usando el pId actual)
             const itemsFromOtherSources = currentOrderItems.filter((it: any) => 
               !it.origin_presupuesto_id || String(it.origin_presupuesto_id) !== String(pId)
             );
@@ -253,20 +260,29 @@ const App: React.FC = () => {
             finalItems = newItemsFromThisBudget;
           }
 
+          // Consolidación estricta: unificamos por ID de artículo para que las devoluciones resten de las ventas
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
             const itCantidad = Number(it.cantidad) || 0;
-            const esDevolucion = itCantidad < 0 || it.isDevolucion === true || String(it.descripcion || '').trim().toUpperCase().startsWith('DEVOLUCION');
-            const baseKey = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase()}`;
-            const key = esDevolucion ? `${baseKey}_dev` : baseKey;
+            // Usamos la misma clave para ventas y devoluciones del mismo artículo para que se resten
+            const key = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase().replace(/^DEVOLUCION\s+/i, '')}`;
             
             if (mergedItemsMap.has(key)) {
               const existing = mergedItemsMap.get(key);
               existing.cantidad = Number(existing.cantidad) + itCantidad;
+              
               const b1 = (it.bultos === '' || it.bultos === null || it.bultos === undefined) ? 0 : Number(it.bultos);
               const b2 = (existing.bultos === '' || existing.bultos === null || existing.bultos === undefined) ? 0 : Number(existing.bultos);
               const sumBultos = b1 + b2;
               existing.bultos = sumBultos !== 0 ? sumBultos : '';
+              
+              // Actualizar descripción según el resultado neto
+              if (existing.cantidad < 0 && !existing.descripcion.toUpperCase().startsWith('DEVOLUCION')) {
+                existing.descripcion = `DEVOLUCION ${existing.descripcion}`;
+              } else if (existing.cantidad >= 0 && existing.descripcion.toUpperCase().startsWith('DEVOLUCION')) {
+                existing.descripcion = existing.descripcion.replace(/^DEVOLUCION\s+/i, '');
+              }
+              
               existing.total_costo = Math.round(Number(existing.cantidad) * Number(existing.costo_unitario) * 100) / 100;
             } else {
               mergedItemsMap.set(key, { ...it });
