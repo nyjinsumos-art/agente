@@ -29,23 +29,11 @@ const getArgentinaDateStr = () => {
   }).format(new Date());
 };
 
-/**
- * DETERMINA SI UN ITEM ES UN PRODUCTO REAL O UN MOVIMIENTO DE SALDO/CUENTA
- * Se utiliza para filtrar conceptos que no deben entrar en rentabilidad de productos.
- */
-const isRealProduct = (it: any) => {
+const isRealInventoryItem = (it: any) => {
   const desc = String(it.descripcion || '').toUpperCase();
-  const excludeKeywords = [
-    'SALDO', 'ANTERIOR', 'S.A.', 'S/A', 'ENTREGA', 
-    'A CUENTA', 'PAGO', 'TRANSFERENCIA', 'COBRO', 'EFECTIVO'
-  ];
-  
-  if (excludeKeywords.some(key => desc.includes(key))) return false;
-  
-  // Si no tiene descripción o es vacía, no es producto
-  if (!desc.trim()) return false;
-
-  return true;
+  if (desc.includes('SALDO') || desc.includes('ANTERIOR') || desc.includes('S.A.') || desc.includes('S/A')) return false;
+  const id = it.articleId || it.id;
+  return id && id !== 'null' && id !== '' && !isNaN(Number(id)) && Number(id) > 0;
 };
 
 const StatWidget = memo(({ title, value, subValue, subLabel, icon: Icon, gradient, borderShadow }: any) => (
@@ -111,7 +99,7 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
     
     let vAcc = 0, vPrevAcc = 0, cAcc = 0, cPrevAcc = 0;
 
-    // VENTAS: Calcular total de ventas filtrando saldos y entregas
+    // VENTAS: Calcular total de ventas (excluyendo SALDO/ANTERIOR)
     budgets.forEach(b => {
       if (b.estado === 'Anulado' || b.estado === 'Saldo Pasado' || !b.fecha) return;
       
@@ -123,48 +111,58 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
         const items = Array.isArray(b.items) ? b.items : (typeof b.items === 'string' ? JSON.parse(b.items) : []);
         const discountFactor = 1 - (Number(b.descuento_global || 0) / 100);
         
-        let dailyVentaReal = 0;
+        let dailyVentas = 0;
+        let dailyGain = 0;
         items.forEach((it: any) => {
-          if (!isRealProduct(it)) return;
+          const desc = String(it.descripcion || '').toUpperCase();
+          if (desc.includes('SALDO') || desc.includes('ANTERIOR') || desc.includes('S.A.') || desc.includes('S/A')) return;
 
-          const itemTotal = (Number(it.totalLinea) || (Number(it.cantidad || 0) * Number(it.precioUnitario || 0)));
-          dailyVentaReal += itemTotal * discountFactor;
+          const cantidad = Number(it.cantidad || 0);
+          const precioUnitario = Number(it.precioUnitario || 0);
+          const itemTotal = (Number(it.totalLinea) || (cantidad * precioUnitario));
+          const subtotalItem = itemTotal * discountFactor;
+          dailyVentas += subtotalItem;
+
+          const unitSalePrice = precioUnitario * (1 - (Number(it.descuento || 0) / 100)) * discountFactor;
+          const art = it.articleId ? articles.find((a: any) => String(a.id) === String(it.articleId)) : null;
+          const unitCost = Number(art?.costo || 0);
+          dailyGain += (unitSalePrice - unitCost) * cantidad;
         });
 
-        months[mIdx][`d${dNum}_real`] += dailyVentaReal;
+        months[mIdx][`d${dNum}_real`] += dailyGain;
+        months[mIdx].monthProfit += dailyGain;
         
-        if (b.fecha.startsWith(currentMonthStr)) vAcc += dailyVentaReal;
-        else if (b.fecha.startsWith(prevMonthStr)) vPrevAcc += dailyVentaReal;
+        if (b.fecha.startsWith(currentMonthStr)) {
+          vAcc += dailyVentas;
+        } else if (b.fecha.startsWith(prevMonthStr)) {
+          vPrevAcc += dailyVentas;
+        }
       }
     });
 
-    // COMPRAS: Restar total de compras filtrando saldos y pagos
+    // COMPRAS: acumular total mensual (el gráfico diario usa margen real, no resta compras)
     orders.forEach(o => {
       if (o.estado === 'Anulado' || o.estado === 'Saldo Pasado' || !o.fecha) return;
-      
-      const parts = o.fecha.split('-');
-      const mIdx = parseInt(parts[1]) - 1;
-      const dNum = parseInt(parts[2]);
-      
-      let dailyCompraReal = 0;
+
+      let orderTotal = 0;
       const items = Array.isArray(o.items) ? o.items : (typeof o.items === 'string' ? JSON.parse(o.items) : []);
       items.forEach((it: any) => {
-        if (!isRealProduct(it)) return;
-        dailyCompraReal += Number(it.total_costo || it.totalLinea || 0);
+        const desc = String(it.descripcion || '').toUpperCase();
+        if (desc.includes('SALDO') || desc.includes('ANTERIOR') || desc.includes('S.A.') || desc.includes('S/A')) return;
+        orderTotal += Number(it.total_costo || it.totalLinea || 0);
       });
       
-      if (mIdx >= 0 && mIdx < 12) {
-        months[mIdx][`d${dNum}_real`] -= dailyCompraReal;
+      if (o.fecha.startsWith(currentMonthStr)) {
+        cAcc += orderTotal;
+      } else if (o.fecha.startsWith(prevMonthStr)) {
+        cPrevAcc += orderTotal;
       }
-      
-      if (o.fecha.startsWith(currentMonthStr)) cAcc += dailyCompraReal;
-      else if (o.fecha.startsWith(prevMonthStr)) cPrevAcc += dailyCompraReal;
     });
 
+    // RENTABILIDAD = VENTAS - COMPRAS (exacto, sin filtros adicionales)
     const pAcc = vAcc - cAcc;
     const pPrevAcc = vPrevAcc - cPrevAcc;
 
-    // Normalización para visualización de barras (Logarítmica para que no se pierdan barras pequeñas)
     months.forEach(m => {
       for (let d = 1; d <= 31; d++) {
         const real = m[`d${d}_real`];
@@ -182,34 +180,28 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
 
   const articleStats = useMemo(() => {
     const pMap = new Map(), vMap = new Map(), cMap = new Map();
-    
     budgets.filter(b => b.estado !== 'Anulado' && b.estado !== 'Saldo Pasado').forEach(b => {
       const items = Array.isArray(b.items) ? b.items : (typeof b.items === 'string' ? JSON.parse(b.items) : []);
       const discountFactor = 1 - (Number(b.descuento_global || 0) / 100);
-      
       items.forEach((it: any) => {
-        if (!isRealProduct(it)) return;
+        if (!isRealInventoryItem(it)) return;
         const art = articles.find((a: any) => String(a.id) === String(it.articleId));
         const unitSalePrice = Number(it.precioUnitario) * (1 - (Number(it.descuento || 0) / 100)) * discountFactor;
         const gain = (unitSalePrice - Number(art?.costo || 0)) * Number(it.cantidad);
-        
-        const desc = it.descripcion.toUpperCase();
-        pMap.set(desc, (pMap.get(desc) || 0) + gain);
-        vMap.set(desc, (vMap.get(desc) || 0) + Number(it.cantidad));
+        pMap.set(it.descripcion, (pMap.get(it.descripcion) || 0) + gain);
+        vMap.set(it.descripcion, (vMap.get(it.descripcion) || 0) + Number(it.cantidad));
       });
     });
-
     orders.filter(o => o.estado !== 'Anulado' && o.estado !== 'Saldo Pasado').forEach(o => {
       const prov = (o.proveedor || 'S/D').toUpperCase();
       const items = Array.isArray(o.items) ? o.items : (typeof o.items === 'string' ? JSON.parse(o.items) : []);
       let provTotal = 0;
       items.forEach((it: any) => {
-        if (!isRealProduct(it)) return;
+        if (String(it.descripcion || '').toUpperCase().includes('SALDO')) return;
         provTotal += Number(it.total_costo || it.totalLinea || 0);
       });
       cMap.set(prov, (cMap.get(prov) || 0) + provTotal);
     });
-
     return { 
       profitData: Array.from(pMap.entries()).map(([name, value]) => ({ name, value: Math.max(0, value) })).sort((a,b) => b.value - a.value).slice(0, 8),
       volumeData: Array.from(vMap.entries()).map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value).slice(0, 8),
@@ -231,7 +223,7 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
             <div className="p-3 bg-emerald-50 rounded-2xl text-emerald-600 shadow-sm"><Calendar size={24} /></div>
             <div>
                 <h3 className="font-black text-slate-800 uppercase tracking-[0.2em]">Balance de Rentabilidad Diaria</h3>
-                <p className="text-[8px] font-black text-emerald-600 uppercase tracking-widest">Ganancia Real (Ventas - Compras de productos solamente)</p>
+                <p className="text-[8px] font-black text-emerald-600 uppercase tracking-widest">Visualización Proporcional por Día (Día 1 en la base)</p>
             </div>
         </div>
         <div className="h-[450px] lg:h-[600px] w-full overflow-x-auto scrollbar-hide">
