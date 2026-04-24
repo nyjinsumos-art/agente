@@ -138,7 +138,6 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       }
     });
 
-    // Agrupación estricta de proveedores para Top Compras
     const cMap = new Map();
     orders.forEach(o => {
       if (o.estado === 'Anulado' || o.estado === 'Saldo Pasado' || !o.fecha) return;
@@ -152,7 +151,6 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       
       if (o.fecha.startsWith(currentMonthStr)) {
         cAcc += orderTotal;
-        // Normalización clave: trim y uppercase
         const provName = String(o.proveedor || 'S/D').trim().toUpperCase();
         if (orderTotal > 0) {
           cMap.set(provName, (cMap.get(provName) || 0) + orderTotal);
@@ -172,7 +170,6 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       }
     });
 
-    // Top Productos
     const pMap = new Map(), vMap = new Map();
     budgets.filter(b => b.estado !== 'Anulado' && b.estado !== 'Saldo Pasado' && b.fecha && b.fecha.startsWith(currentMonthStr)).forEach(b => {
       const items = Array.isArray(b.items) ? b.items : (typeof b.items === 'string' ? JSON.parse(b.items) : []);
@@ -273,17 +270,24 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
           <div className="flex items-center gap-3 mb-6"><Truck className="text-blue-500" size={20} /><h4 className="font-black text-xs uppercase tracking-widest">Top Compras Mes Actual ($)</h4></div>
           <div className="h-[380px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart layout="vertical" data={stats.providerPurchaseData} margin={{ left: 10, right: 30 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#f1f5f9" />
-                <XAxis type="number" hide={true} />
-                <YAxis dataKey="name" type="category" tick={{fontSize: 9, fontWeight: 900, fill: '#64748b'}} axisLine={false} tickLine={false} width={100} />
-                <Tooltip formatter={(v:any) => `$ ${fN(v)}`} cursor={{fill: 'rgba(0,0,0,0.02)'}} />
-                <Bar dataKey="value" radius={[0, 10, 10, 0]} barSize={25}>
+              <PieChart>
+                <Pie 
+                  data={stats.providerPurchaseData} 
+                  cx="50%" 
+                  cy="50%" 
+                  innerRadius="40%" 
+                  outerRadius="70%" 
+                  dataKey="value" 
+                  stroke="none"
+                  paddingAngle={2}
+                  label={({name, percent}) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                >
                   {stats.providerPurchaseData.map((_, i) => (
-                    <RechartCell key={`cell-${i}`} fill={PROVIDER_COLORS[i % PROVIDER_COLORS.length]} />
+                    <Cell key={`cell-prov-${i}`} fill={PROVIDER_COLORS[i % PROVIDER_COLORS.length]} />
                   ))}
-                </Bar>
-              </BarChart>
+                </Pie>
+                <Tooltip formatter={(v:any) => `$ ${fN(v)}`} />
+              </PieChart>
             </ResponsiveContainer>
           </div>
         </div>
