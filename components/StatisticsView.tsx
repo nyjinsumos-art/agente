@@ -36,6 +36,26 @@ const isRealInventoryItem = (it: any) => {
   return true;
 };
 
+/**
+ * Función para unificar proveedores que tienen nombres parecidos o variaciones
+ */
+const normalizeProviderName = (rawName: string): string => {
+  if (!rawName) return 'S/D';
+  let name = rawName.trim().toUpperCase();
+  
+  // Limpieza genérica: quitar guiones extra, puntos y espacios dobles
+  name = name.replace(/-/g, ' ').replace(/\./g, '').replace(/\s+/g, ' ').trim();
+  
+  // Mapeos específicos solicitados
+  if (name.includes('EMANUEL')) return 'PAPELERA EMANUEL';
+  if (name.includes('DISTRI BAG')) return 'DISTRI BAG';
+  
+  // Quitar sufijos comunes para agrupar mejor
+  name = name.replace(/ S R L$/, '').replace(/ SRL$/, '').replace(/ S A$/, '').replace(/ SA$/, '');
+  
+  return name;
+};
+
 const StatWidget = memo(({ title, value, subValue, subLabel, icon: Icon, gradient, borderShadow }: any) => (
   <div className={`p-6 rounded-[2.5rem] flex flex-col items-center justify-center text-center min-h-[180px] relative overflow-hidden transition-all hover:scale-[1.02] border-b-4 ${gradient} ${borderShadow} shadow-xl group`}>
     <div className="absolute inset-0 bg-gradient-to-tr from-white/10 to-transparent pointer-events-none" />
@@ -151,7 +171,8 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       
       if (o.fecha.startsWith(currentMonthStr)) {
         cAcc += orderTotal;
-        const provName = String(o.proveedor || 'S/D').trim().toUpperCase();
+        // NORMALIZACIÓN DE PROVEEDOR PARA EL TOP COMPRAS
+        const provName = normalizeProviderName(o.proveedor);
         if (orderTotal > 0) {
           cMap.set(provName, (cMap.get(provName) || 0) + orderTotal);
         }
