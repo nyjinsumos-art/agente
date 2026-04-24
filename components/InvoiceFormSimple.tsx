@@ -71,6 +71,13 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
 
   useEffect(() => {
     if (initialData) {
+      // Intentar recuperar el teléfono del agente si falta
+      let currentAgenteTel = initialData.agente_tel || '';
+      if (!currentAgenteTel && initialData.agente_nombre && agents.length > 0) {
+        const foundAgent = agents.find((a: any) => a.nombre === initialData.agente_nombre);
+        if (foundAgent) currentAgenteTel = foundAgent.telefono;
+      }
+
       setFormData({ 
         presupuesto_id: initialData.presupuesto_id ? Number(initialData.presupuesto_id) : null,
         fecha: initialData.fecha || today, 
@@ -85,7 +92,7 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
         descuento_global: Number(initialData.descuento_global || 0),
         cliente_id: initialData.cliente_id ? Number(initialData.cliente_id) : null,
         agente_nombre: initialData.agente_nombre || '',
-        agente_tel: initialData.agente_tel || '',
+        agente_tel: currentAgenteTel,
         transportista_nombre: initialData.transportista_nombre || '',
         cliente_tel: initialData.cliente_tel || '',
         cliente_localidad: initialData.cliente_localidad || '',
@@ -112,7 +119,7 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
       setFormData(f => ({ ...f, numero: nextId.toString().padStart(6, '0'), presupuesto_id: null, estado: 'Pendiente' }));
       setIsDirty(false);
     }
-  }, [initialData, nextId, today, articles]);
+  }, [initialData, nextId, today, articles, agents]);
 
   const subtotal = useMemo(() => items.reduce((sum, it) => sum + (Number(it.totalLinea) || 0), 0), [items]);
   const discountAmount = useMemo(() => subtotal * (Number(formData.descuento_global || 0) / 100), [subtotal, formData.descuento_global]);

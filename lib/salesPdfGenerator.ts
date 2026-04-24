@@ -70,7 +70,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setFontSize(14);
     d.setFont('helvetica', 'bold');
     const fecha = formatDateDDMMYYYY(sale.fecha);
-    const nro = String(sale.numero || sale.presupuesto_id || '0').padStart(8, '0');
+    const nro = String(sale.numero || sale.presupuesto_id || sale.id || '0').padStart(8, '0');
     d.text(`FECHA: ${fecha}`, PAGE_WIDTH - MARGIN - 6, y + 9, { align: 'right' });
     d.text(`NRO: ${nro}`, PAGE_WIDTH - MARGIN - 6, y + 16, { align: 'right' });
     d.text(`ESTADO: ${(sale.estado || 'PENDIENTE').toUpperCase()}`, PAGE_WIDTH - MARGIN - 6, y + 22, { align: 'right' });
@@ -89,10 +89,14 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setFont('helvetica', 'bold');
     d.setFontSize(11);
     
-    // Mostramos el ID del cliente
-    const clienteIdStr = String(sale.cliente_id || '0').padStart(4, '0');
+    // Extracción segura del ID del cliente
+    const cId = sale.cliente_id || sale.id_cliente || sale.clientId || '0';
+    const clienteIdStr = String(cId).padStart(4, '0');
     d.text(`NRO CLIENTE: ${clienteIdStr}`, MARGIN + 5, y + 6.5);
-    d.text(`TEL: ${sale.cliente_tel || sale.telefono || 'S/D'}`, PAGE_WIDTH - MARGIN - 5, y + 6.5, { align: 'right' });
+    
+    const clientTel = sale.cliente_tel || sale.telefono || sale.client_tel || 'S/D';
+    d.text(`TEL: ${clientTel}`, PAGE_WIDTH - MARGIN - 5, y + 6.5, { align: 'right' });
+    
     d.text(`NOMBRE: ${(sale.nombre_comercial || sale.cliente || 'CONSUMIDOR FINAL').toUpperCase()}`, MARGIN + 5, y + 12);
     d.text(`LOCALIDAD: ${(sale.cliente_localidad || sale.localidad || 'S/D').toUpperCase()}`, PAGE_WIDTH - MARGIN - 5, y + 12, { align: 'right' });
     d.text(`DIRECCIÓN: ${(sale.direccion || 'S/D').toUpperCase()}`, MARGIN + 5, y + 18);
@@ -110,11 +114,9 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     const agenteStr = (sale.agente_nombre || sale.agente || 'SIN ASIGNAR').toUpperCase();
     d.text(`AGENTE: ${agenteStr}`, MARGIN + 5, y + 6.5);
     
-    const agenteTel = sale.agente_tel || '-';
-    d.text(`TEL: ${agenteTel}`, MARGIN + 85, y + 6.5);
-    
-    const logistica = (sale.transportista_nombre || sale.transportista || 'REPARTO PROPIO').toUpperCase();
-    d.text(`LOGÍSTICA: ${logistica}`, PAGE_WIDTH - MARGIN - 5, y + 6.5, { align: 'right' });
+    // Extracción segura del teléfono del agente
+    const aTel = sale.agente_tel || sale.agenteTel || '-';
+    d.text(`TELÉFONO AGENTE: ${aTel}`, PAGE_WIDTH - MARGIN - 5, y + 6.5, { align: 'right' });
 
     y += agentH + 0.5;
 
