@@ -134,7 +134,7 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
       nombre_comercial: c.nombre_comercial || '',
       direccion: c.direccion || '',
       cuit: c.cuit || '',
-      cliente_id: c.id, // Aquí usamos c.id de la tabla clientes
+      cliente_id: c.id, 
       agente_nombre: c.agente || '',
       agente_tel: agentObj?.telefono || '',
       transportista_nombre: c.transportista || '',
@@ -190,10 +190,13 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
     const selectedArt = articles.find(a => String(a.id) === selection.id);
     const targetDesc = isManual ? 'CARGA MANUAL...' : (selectedArt?.descripcion || '').trim().toUpperCase();
 
-    const existingIdx = (newQty !== 0 && newPrice > 0) ? items.findIndex(it => {
+    // MODIFICACIÓN: Si la cantidad es negativa (devolución), nunca buscamos un índice existente para mezclar.
+    // Solo mezclamos cantidades positivas del mismo producto y precio.
+    const existingIdx = (newQty > 0 && newPrice > 0) ? items.findIndex(it => {
       const isSame = (!isManual && it.articleId && String(it.articleId) === String(selection.id)) ||
                      (String(it.descripcion).trim().toUpperCase() === targetDesc);
-      return isSame && Number(it.precioUnitario) > 0;
+      // Solo mezclamos si el item en la lista también es positivo
+      return isSame && Number(it.precioUnitario) === newPrice && Number(it.cantidad) > 0;
     }) : -1;
 
     if (existingIdx > -1) {
@@ -202,7 +205,6 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
       it.cantidad = Number(it.cantidad) + newQty;
       const prevBultos = it.bultos === '' ? 0 : Number(it.bultos);
       it.bultos = (prevBultos + Number(selection.bultos)) || '';
-      it.precioUnitario = newPrice; 
       const baseTotal = Number(it.cantidad) * Number(it.precioUnitario);
       it.totalLinea = baseTotal * (1 - (Number(it.descuento) || 0) / 100);
       newItems[existingIdx] = it;
@@ -343,17 +345,17 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
 
           <div className="space-y-2 pb-32">
             {items.map((it, idx) => (
-              <div key={idx} draggable={!isLocked} onDragStart={() => handleDragStart(idx)} onDragOver={(e) => { e.preventDefault(); if(!isLocked && draggedIndex !== null) { const newItems = [...items]; const item = newItems.splice(draggedIndex, 1)[0]; newItems.splice(idx, 0, item); setDraggedIndex(idx); setItems(newItems); setIsDirty(true); } }} onDragEnd={handleDragEnd} className={`bg-white p-4 lg:px-6 lg:py-2 rounded-xl border flex flex-col lg:flex-row items-center gap-3 transition-all ${draggedIndex === idx ? 'opacity-30 scale-95 border-emerald-500' : 'border-black/5 hover:border-emerald-200'}`}>
+              <div key={idx} draggable={!isLocked} onDragStart={() => handleDragStart(idx)} onDragOver={(e) => { e.preventDefault(); if(!isLocked && draggedIndex !== null) { const newItems = [...items]; const item = newItems.splice(draggedIndex, 1)[0]; newItems.splice(idx, 0, item); setDraggedIndex(idx); setItems(newItems); setIsDirty(true); } }} onDragEnd={handleDragEnd} className={`bg-white p-4 lg:px-6 lg:py-2 rounded-xl border flex flex-col lg:flex-row items-center gap-3 transition-all ${draggedIndex === idx ? 'opacity-30 scale-95 border-emerald-500' : 'border-black/5 hover:border-emerald-200'} ${it.cantidad < 0 ? 'bg-rose-50 border-rose-100' : ''}`}>
                 <div className="flex flex-1 items-center gap-3 min-w-0 w-full">
                     <GripVertical size={22} className="text-slate-300 cursor-grab shrink-0" />
                     <textarea value={it.descripcion} onChange={e => updateItemField(idx, 'descripcion', e.target.value)} disabled={isLocked} rows={1} className="flex-1 font-black text-sm uppercase bg-transparent outline-none text-slate-800 resize-none py-1" />
                 </div>
                 <div className="flex flex-wrap lg:flex-nowrap items-center justify-between lg:justify-end gap-2 lg:gap-4 w-full lg:w-auto shrink-0">
-                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Bult:</span><input type="text" value={it.bultos} onChange={e => updateItemField(idx, 'bultos', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none" /></div>
-                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Unid:</span><input type="text" value={it.cantidad} onChange={e => updateItemField(idx, 'cantidad', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none" /></div>
+                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Bult:</span><input type="text" value={it.bultos} onChange={e => updateItemField(idx, 'bultos', e.target.value)} disabled={isLocked} className={`w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none ${it.bultos < 0 ? 'text-rose-600' : ''}`} /></div>
+                    <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Unid:</span><input type="text" value={it.cantidad} onChange={e => updateItemField(idx, 'cantidad', e.target.value)} disabled={isLocked} className={`w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none ${it.cantidad < 0 ? 'text-rose-600' : ''}`} /></div>
                     <div className="flex items-center gap-1 w-[48%] lg:w-24"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Prec:</span><input type="number" value={it.precioUnitario} onChange={e => updateItemField(idx, 'precioUnitario', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none" /></div>
                     <div className="flex items-center gap-1 w-[48%] lg:w-16"><span className="lg:hidden text-[10px] font-black text-slate-400 uppercase">Desc%:</span><input type="number" value={it.descuento} onChange={e => updateItemField(idx, 'descuento', e.target.value)} disabled={isLocked} className="w-full text-center font-black text-sm bg-slate-50 lg:bg-transparent p-2 lg:p-0 rounded-md outline-none" /></div>
-                    <div className="w-full lg:w-28 text-right lg:pr-2"><p className="font-black text-sm lg:text-base text-emerald-700">$ {formatCurrency(Number(it.totalLinea))}</p></div>
+                    <div className="w-full lg:w-28 text-right lg:pr-2"><p className={`font-black text-sm lg:text-base ${it.totalLinea < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>$ {formatCurrency(Number(it.totalLinea))}</p></div>
                     <button onClick={() => { setItems(items.filter((_, i) => i !== idx)); setIsDirty(true); }} disabled={isLocked} className="p-2.5 text-rose-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all shrink-0"><Trash2 size={18} /></button>
                 </div>
               </div>
@@ -371,9 +373,9 @@ const InvoiceFormSimple = ({ onCancel, onSave, initialData, nextId, clients = []
                     <span className="text-base font-black text-slate-400 uppercase tracking-widest">Desc %</span>
                     <input type="number" value={formData.descuento_global} disabled={isLocked} onChange={e => { setFormData({...formData, descuento_global: Number(e.target.value)}); setIsDirty(true); }} className="w-24 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-center font-black text-lg outline-none focus:border-emerald-500" />
                 </div>
-                <div className="flex items-center gap-4 bg-emerald-50 px-8 py-3.5 rounded-2xl border border-emerald-100">
-                    <span className="text-base font-black text-emerald-600 uppercase tracking-widest">Total Final</span>
-                    <span className="text-xl lg:text-2xl font-black text-emerald-700 tracking-tighter">$ {formatCurrency(totalFinal)}</span>
+                <div className={`flex items-center gap-4 px-8 py-3.5 rounded-2xl border ${totalFinal < 0 ? 'bg-rose-50 border-rose-100' : 'bg-emerald-50 border-emerald-100'}`}>
+                    <span className={`text-base font-black uppercase tracking-widest ${totalFinal < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>Total Final</span>
+                    <span className={`text-xl lg:text-2xl font-black tracking-tighter ${totalFinal < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>$ {formatCurrency(totalFinal)}</span>
                 </div>
             </div>
             <button onClick={() => handleSimpleSave()} disabled={items.length === 0 || isSaving || (!isDirty && !isLocked)} className="w-full md:w-auto md:px-14 py-5.5 bg-slate-900 text-emerald-400 rounded-2xl font-black text-[13px] uppercase tracking-widest shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 shrink-0">
