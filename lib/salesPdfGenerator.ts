@@ -37,7 +37,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
   const EMERALD_DARK = '#059669'; 
   const EMERALD_LIGHT = '#F0FDF4'; 
   const TEXT_BLACK = '#000000';
-  const FIXED_ROWS = 20; 
+  const FIXED_ROWS = 25; 
   const FOOTER_HEIGHT = 20;
   const FOOTER_Y = PAGE_HEIGHT - MARGIN - FOOTER_HEIGHT; 
 
@@ -53,16 +53,16 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     drawRoundedRect(d, MARGIN, y, CONTENT_WIDTH, headerH, 4, 'F');
     d.setTextColor(255, 255, 255);
     d.setFontSize(16);
-    d.setFont('helvetica', 'bold');
+    d.setFont('times', 'bold');
     d.text((companyData?.nombre || "DISTRIBUIDORA JM").toUpperCase(), MARGIN + 6, y + 9);
     
     d.setFontSize(11);
-    d.setFont('helvetica', 'normal');
+    d.setFont('times', 'normal');
     d.text(`TEL: ${companyData?.telefono || '11-4171-2007'}`, MARGIN + 6, y + 16);
     d.text(`LOC: ${(companyData?.localidad || 'C.A.B.A').toUpperCase()}`, MARGIN + 6, y + 22);
 
     d.setFontSize(14);
-    d.setFont('helvetica', 'bold');
+    d.setFont('times', 'bold');
     d.text(`FECHA: ${formatDateDDMMYYYY(sale.fecha)}`, PAGE_WIDTH - MARGIN - 6, y + 9, { align: 'right' });
     d.text(`NRO: ${String(sale.numero || sale.presupuesto_id || sale.id || '0').padStart(8, '0')}`, PAGE_WIDTH - MARGIN - 6, y + 16, { align: 'right' });
     d.text(`ESTADO: ${(sale.estado || 'PENDIENTE').toUpperCase()}`, PAGE_WIDTH - MARGIN - 6, y + 22, { align: 'right' });
@@ -73,7 +73,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setDrawColor(EMERALD_DARK);
     drawRoundedRect(d, MARGIN, y, CONTENT_WIDTH, clientH, 4, 'D');
     d.setTextColor(TEXT_BLACK);
-    d.setFont('helvetica', 'bold');
+    d.setFont('times', 'bold');
     d.setFontSize(11);
     
     const rawClientId = sale.cliente_id || sale.id || sale.id_cliente || '0';
@@ -95,7 +95,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     drawRoundedRect(d, MARGIN, y, CONTENT_WIDTH, agentH, 2, 'F');
     d.setFontSize(9);
     d.setTextColor(TEXT_BLACK);
-    d.setFont('helvetica', 'bold');
+    d.setFont('times', 'bold');
     
     const agenteInfo = `AGENTE: ${(sale.agente_nombre || sale.agente || 'S/A').toUpperCase()}`;
     const telInfo = `TEL: ${sale.agente_tel || sale.agenteTel || 'S/D'}`;
@@ -110,7 +110,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.rect(MARGIN, y, CONTENT_WIDTH, tableHeaderH, 'F');
     d.setTextColor(255, 255, 255);
     // Posiciones de columnas para líneas verticales
-    const colPos = [MARGIN, MARGIN + 103, MARGIN + 116, MARGIN + 129, MARGIN + 156, MARGIN + 173, PAGE_WIDTH - MARGIN];
+    const colPos = [MARGIN, MARGIN + 118, MARGIN + 130, MARGIN + 142, MARGIN + 164, MARGIN + 178, PAGE_WIDTH - MARGIN];
     
     d.text("DETALLE", colPos[0] + 2, y + 6);
     d.text("BULT", colPos[1] + 1, y + 6);
@@ -126,14 +126,16 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setFillColor(EMERALD_DARK);
     drawRoundedRect(d, MARGIN, FOOTER_Y, CONTENT_WIDTH, FOOTER_HEIGHT, 4, 'F');
     d.setTextColor(255, 255, 255);
-    
+
     const subtotalVal = items.reduce((a, b) => a + (Number(b.totalLinea) || 0), 0);
-    
+    const descuentoPct = Number(sale.descuento_global) || 0;
+    const descuentoVal = subtotalVal * (descuentoPct / 100);
+
     d.setFontSize(14);
     d.text(`TOTAL: $ ${formatN(sale.total)}`, PAGE_WIDTH - MARGIN - 8, FOOTER_Y + 11, { align: 'right' });
-    d.setFontSize(10);
-    d.text(`SUBTOTAL: $ ${formatN(subtotalVal)}`, MARGIN + 8, FOOTER_Y + 7);
-    d.text(`DESCUENTO GLOBAL: ${sale.descuento_global || 0}%`, MARGIN + 8, FOOTER_Y + 13);
+    d.setFontSize(12);
+    d.text(`SUBTOTAL: $ ${formatN(subtotalVal)}`, MARGIN + 8, FOOTER_Y + 8);
+    d.text(`DESCUENTO DE ${descuentoPct}% = $ ${formatN(descuentoVal)}`, MARGIN + 8, FOOTER_Y + 15);
   };
 
   salesArray.forEach((sale, idx) => {
@@ -168,7 +170,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
       if (item) {
         doc.setTextColor(TEXT_BLACK);
         doc.setFontSize(9);
-        doc.setFont('helvetica', 'bold');
+        doc.setFont('times', 'bold');
         
         // Detalle
         doc.text(String(item.descripcion || '').substring(0, 55).toUpperCase(), colPos[0] + 2, rowY + (rowH/2) + 1.5);
