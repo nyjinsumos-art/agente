@@ -76,7 +76,6 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setFont('helvetica', 'bold');
     d.setFontSize(11);
     
-    // Extracción robusta del ID del cliente (prioriza id si cliente_id no está)
     const rawClientId = sale.cliente_id || sale.id || sale.id_cliente || '0';
     const clienteIdLabel = String(rawClientId).padStart(4, '0');
     
@@ -90,13 +89,19 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
 
     y += clientH + 0.5;
 
-    const agentH = 10;
+    // SECCIÓN DE LOGÍSTICA (AGENTE Y TRANSPORTISTA)
+    const agentH = 15;
     d.setFillColor(EMERALD_LIGHT);
     drawRoundedRect(d, MARGIN, y, CONTENT_WIDTH, agentH, 2, 'F');
     d.setFontSize(10);
-    d.text(`AGENTE: ${(sale.agente_nombre || sale.agente || 'SIN ASIGNAR').toUpperCase()}`, MARGIN + 5, y + 6.5);
-    // Extracción segura del teléfono del agente
-    d.text(`TEL. AGENTE: ${sale.agente_tel || sale.agenteTel || 'S/D'}`, PAGE_WIDTH - MARGIN - 5, y + 6.5, { align: 'right' });
+    d.setTextColor(TEXT_BLACK);
+    
+    // Fila 1: Agente y su Teléfono
+    d.text(`AGENTE: ${(sale.agente_nombre || sale.agente || 'SIN ASIGNAR').toUpperCase()}`, MARGIN + 5, y + 6);
+    d.text(`TEL. AGENTE: ${sale.agente_tel || sale.agenteTel || 'S/D'}`, PAGE_WIDTH - MARGIN - 5, y + 6, { align: 'right' });
+    
+    // Fila 2: Transportista
+    d.text(`TRANSPORTISTA: ${(sale.transportista_nombre || sale.transportista || 'REPARTO PROPIO').toUpperCase()}`, MARGIN + 5, y + 11);
 
     y += agentH + 0.5;
 
