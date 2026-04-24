@@ -31,7 +31,10 @@ const getArgentinaDateStr = () => {
 
 const isRealInventoryItem = (it: any) => {
   const desc = String(it.descripcion || '').toUpperCase();
-  if (desc.includes('SALDO') || desc.includes('ANTERIOR') || desc.includes('S.A.') || desc.includes('S/A')) return false;
+  // Filtro estricto: Excluir saldos, anteriores, entregas y transferencias
+  if (desc.includes('SALDO') || desc.includes('ANTERIOR') || desc.includes('ENTREGA') || 
+      desc.includes('TRANSFERENCIA') || desc.includes('S.A.') || desc.includes('S/A')) return false;
+  
   const id = it.articleId || it.id;
   return id && id !== 'null' && id !== '' && !isNaN(Number(id)) && Number(id) > 0;
 };
@@ -140,15 +143,14 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       }
     });
 
-    // COMPRAS: acumular total mensual (el gráfico diario usa margen real, no resta compras)
+    // COMPRAS: acumular total mensual
     orders.forEach(o => {
       if (o.estado === 'Anulado' || o.estado === 'Saldo Pasado' || !o.fecha) return;
 
       let orderTotal = 0;
       const items = Array.isArray(o.items) ? o.items : (typeof o.items === 'string' ? JSON.parse(o.items) : []);
       items.forEach((it: any) => {
-        const desc = String(it.descripcion || '').toUpperCase();
-        if (desc.includes('SALDO') || desc.includes('ANTERIOR') || desc.includes('S.A.') || desc.includes('S/A')) return;
+        if (!isRealInventoryItem(it)) return;
         orderTotal += Number(it.total_costo || it.totalLinea || 0);
       });
       
@@ -159,7 +161,6 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       }
     });
 
-    // RENTABILIDAD = VENTAS - COMPRAS (exacto, sin filtros adicionales)
     const pAcc = vAcc - cAcc;
     const pPrevAcc = vPrevAcc - cPrevAcc;
 
@@ -192,20 +193,25 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
         vMap.set(it.descripcion, (vMap.get(it.descripcion) || 0) + Number(it.cantidad));
       });
     });
+    
+    // TOP COMPRAS: Solo artículos de stock reales
     orders.filter(o => o.estado !== 'Anulado' && o.estado !== 'Saldo Pasado').forEach(o => {
       const prov = (o.proveedor || 'S/D').toUpperCase();
       const items = Array.isArray(o.items) ? o.items : (typeof o.items === 'string' ? JSON.parse(o.items) : []);
       let provTotal = 0;
       items.forEach((it: any) => {
-        if (String(it.descripcion || '').toUpperCase().includes('SALDO')) return;
+        if (!isRealInventoryItem(it)) return;
         provTotal += Number(it.total_costo || it.totalLinea || 0);
       });
-      cMap.set(prov, (cMap.get(prov) || 0) + provTotal);
+      if (provTotal > 0) {
+        cMap.set(prov, (cMap.get(prov) || 0) + provTotal);
+      }
     });
+
     return { 
       profitData: Array.from(pMap.entries()).map(([name, value]) => ({ name, value: Math.max(0, value) })).sort((a,b) => b.value - a.value).slice(0, 8),
       volumeData: Array.from(vMap.entries()).map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value).slice(0, 8),
-      providerPurchaseData: Array.from(cMap.entries()).map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value).slice(0, 8)
+      providerPurchaseData: Array.from(cMap.entries()).map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value).slice(0, 10)
     };
   }, [budgets, articles, orders]);
 
