@@ -109,12 +109,14 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setFillColor(EMERALD_DARK);
     d.rect(MARGIN, y, CONTENT_WIDTH, tableHeaderH, 'F');
     d.setTextColor(255, 255, 255);
-    const colX = [MARGIN + 2, MARGIN + 120, MARGIN + 135, MARGIN + 150, MARGIN + 175];
+    // Ajuste de columnas para incluir DESC%
+    const colX = [MARGIN + 2, MARGIN + 105, MARGIN + 118, MARGIN + 131, MARGIN + 158, MARGIN + 175];
     d.text("DETALLE", colX[0], y + 6);
     d.text("BULT", colX[1], y + 6);
     d.text("CANT", colX[2], y + 6);
     d.text("P. UNIT", colX[3], y + 6);
-    d.text("TOTAL", colX[4], y + 6);
+    d.text("DESC%", colX[4], y + 6);
+    d.text("TOTAL", colX[5], y + 6);
 
     return { y: y + tableHeaderH, colX };
   };
@@ -130,7 +132,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.text(`TOTAL: $ ${formatN(sale.total)}`, PAGE_WIDTH - MARGIN - 8, FOOTER_Y + 11, { align: 'right' });
     d.setFontSize(10);
     d.text(`SUBTOTAL: $ ${formatN(subtotalVal)}`, MARGIN + 8, FOOTER_Y + 7);
-    d.text(`DESCUENTO: ${sale.descuento_global || 0}%`, MARGIN + 8, FOOTER_Y + 13);
+    d.text(`DESCUENTO GLOBAL: ${sale.descuento_global || 0}%`, MARGIN + 8, FOOTER_Y + 13);
   };
 
   salesArray.forEach((sale, idx) => {
@@ -154,13 +156,14 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
       const item = items[i];
       if (item) {
         doc.setTextColor(TEXT_BLACK);
-        doc.setFontSize(10);
+        doc.setFontSize(9);
         doc.setFont('helvetica', 'bold');
-        doc.text(String(item.descripcion || '').substring(0, 60).toUpperCase(), colX[0], rowY + (rowH/2) + 1.5);
+        doc.text(String(item.descripcion || '').substring(0, 55).toUpperCase(), colX[0], rowY + (rowH/2) + 1.5);
         doc.text(String(item.bultos || '0'), colX[1] + 4, rowY + (rowH/2) + 1.5, { align: 'center' });
         doc.text(String(item.cantidad || '0'), colX[2] + 4, rowY + (rowH/2) + 1.5, { align: 'center' });
-        doc.text(formatN(item.precioUnitario), colX[3] + 20, rowY + (rowH/2) + 1.5, { align: 'right' });
-        doc.text(formatN(item.totalLinea), colX[4] + 25, rowY + (rowH/2) + 1.5, { align: 'right' });
+        doc.text(formatN(item.precioUnitario), colX[3] + 25, rowY + (rowH/2) + 1.5, { align: 'right' });
+        doc.text(`${item.descuento || 0}%`, colX[4] + 8, rowY + (rowH/2) + 1.5, { align: 'center' });
+        doc.text(formatN(item.totalLinea), colX[5] + 25, rowY + (rowH/2) + 1.5, { align: 'right' });
       }
     }
     drawFooter(doc, sale, items);
