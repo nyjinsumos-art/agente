@@ -102,7 +102,6 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
     
     let vAcc = 0, vPrevAcc = 0, cAcc = 0, cPrevAcc = 0;
 
-    // VENTAS: Calcular total de ventas (excluyendo SALDO/ANTERIOR)
     budgets.forEach(b => {
       if (b.estado === 'Anulado' || b.estado === 'Saldo Pasado' || !b.fecha) return;
       
@@ -143,7 +142,6 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       }
     });
 
-    // COMPRAS: acumular total mensual
     orders.forEach(o => {
       if (o.estado === 'Anulado' || o.estado === 'Saldo Pasado' || !o.fecha) return;
 
@@ -177,10 +175,11 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       totalComprasMes: cAcc, totalComprasMesAnterior: cPrevAcc,
       totalProfitMes: pAcc, totalProfitMesAnterior: pPrevAcc
     };
-  }, [budgets, articles, orders, currentMonthStr, prevMonthStr]);
+  }, [budgets, articles, orders, currentMonthStr, prevMonthStr, monthNames]);
 
   const articleStats = useMemo(() => {
     const pMap = new Map(), vMap = new Map(), cMap = new Map();
+    
     budgets.filter(b => b.estado !== 'Anulado' && b.estado !== 'Saldo Pasado').forEach(b => {
       const items = Array.isArray(b.items) ? b.items : (typeof b.items === 'string' ? JSON.parse(b.items) : []);
       const discountFactor = 1 - (Number(b.descuento_global || 0) / 100);
@@ -194,8 +193,8 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       });
     });
     
-    // TOP COMPRAS: Solo artículos de stock reales
-    orders.filter(o => o.estado !== 'Anulado' && o.estado !== 'Saldo Pasado').forEach(o => {
+    // TOP COMPRAS: Solo mes en curso y artículos de stock reales
+    orders.filter(o => o.estado !== 'Anulado' && o.estado !== 'Saldo Pasado' && o.fecha && o.fecha.startsWith(currentMonthStr)).forEach(o => {
       const prov = (o.proveedor || 'S/D').toUpperCase();
       const items = Array.isArray(o.items) ? o.items : (typeof o.items === 'string' ? JSON.parse(o.items) : []);
       let provTotal = 0;
@@ -213,7 +212,7 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
       volumeData: Array.from(vMap.entries()).map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value).slice(0, 8),
       providerPurchaseData: Array.from(cMap.entries()).map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value).slice(0, 10)
     };
-  }, [budgets, articles, orders]);
+  }, [budgets, articles, orders, currentMonthStr]);
 
   return (
     <div className="space-y-8 animate-m3-sheet max-w-7xl mx-auto px-1 sm:px-4 pb-32">
@@ -284,7 +283,7 @@ const StatisticsView: React.FC<any> = ({ clients = [], articles = [], budgets = 
           </div>
         </div>
         <div className="premium-card p-6 lg:p-10 bg-white shadow-xl border border-black/5">
-          <div className="flex items-center gap-3 mb-6"><Truck className="text-blue-500" size={20} /><h4 className="font-black text-xs uppercase tracking-widest">Top Compras ($)</h4></div>
+          <div className="flex items-center gap-3 mb-6"><Truck className="text-blue-500" size={20} /><h4 className="font-black text-xs uppercase tracking-widest">Top Compras Mes Actual ($)</h4></div>
           <div className="h-[380px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
