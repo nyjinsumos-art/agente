@@ -109,16 +109,17 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setFillColor(EMERALD_DARK);
     d.rect(MARGIN, y, CONTENT_WIDTH, tableHeaderH, 'F');
     d.setTextColor(255, 255, 255);
-    // Ajuste de columnas para incluir DESC%
-    const colX = [MARGIN + 2, MARGIN + 105, MARGIN + 118, MARGIN + 131, MARGIN + 158, MARGIN + 175];
-    d.text("DETALLE", colX[0], y + 6);
-    d.text("BULT", colX[1], y + 6);
-    d.text("CANT", colX[2], y + 6);
-    d.text("P. UNIT", colX[3], y + 6);
-    d.text("DESC%", colX[4], y + 6);
-    d.text("TOTAL", colX[5], y + 6);
+    // Posiciones de columnas para líneas verticales
+    const colPos = [MARGIN, MARGIN + 103, MARGIN + 116, MARGIN + 129, MARGIN + 156, MARGIN + 173, PAGE_WIDTH - MARGIN];
+    
+    d.text("DETALLE", colPos[0] + 2, y + 6);
+    d.text("BULT", colPos[1] + 1, y + 6);
+    d.text("CANT", colPos[2] + 1, y + 6);
+    d.text("P. UNIT", colPos[3] + 1, y + 6);
+    d.text("DESC%", colPos[4] + 1, y + 6);
+    d.text("TOTAL", colPos[5] + 1, y + 6);
 
-    return { y: y + tableHeaderH, colX };
+    return { y: y + tableHeaderH, colPos };
   };
 
   const drawFooter = (d: jsPDF, sale: any, items: any[]) => {
@@ -137,7 +138,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
 
   salesArray.forEach((sale, idx) => {
     if (idx > 0) doc.addPage();
-    let { y: currentY, colX } = drawHeader(doc, sale, MARGIN);
+    let { y: currentY, colPos } = drawHeader(doc, sale, MARGIN);
     const tableStartY = currentY;
 
     let items = [];
@@ -145,11 +146,21 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
       items = typeof sale.items === 'string' ? JSON.parse(sale.items) : (sale.items || []);
     } catch(e) { items = []; }
 
-    const rowH = (FOOTER_Y - 0.5 - tableStartY) / FIXED_ROWS;
+    const tableEndY = FOOTER_Y - 0.5;
+    const rowH = (tableEndY - tableStartY) / FIXED_ROWS;
     
+    // Dibujar líneas verticales
+    doc.setDrawColor(EMERALD_DARK);
+    doc.setLineWidth(0.2);
+    colPos.forEach(x => {
+      doc.line(x, tableStartY, x, tableEndY);
+    });
+
     for (let i = 0; i < FIXED_ROWS; i++) {
       const rowY = tableStartY + (i * rowH);
-      doc.setDrawColor(230, 230, 230);
+      
+      // Dibujar línea horizontal debajo de cada fila
+      doc.setDrawColor(200, 200, 200);
       doc.setLineWidth(0.1);
       doc.line(MARGIN, rowY + rowH, PAGE_WIDTH - MARGIN, rowY + rowH);
       
@@ -158,14 +169,27 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
         doc.setTextColor(TEXT_BLACK);
         doc.setFontSize(9);
         doc.setFont('helvetica', 'bold');
-        doc.text(String(item.descripcion || '').substring(0, 55).toUpperCase(), colX[0], rowY + (rowH/2) + 1.5);
-        doc.text(String(item.bultos || '0'), colX[1] + 4, rowY + (rowH/2) + 1.5, { align: 'center' });
-        doc.text(String(item.cantidad || '0'), colX[2] + 4, rowY + (rowH/2) + 1.5, { align: 'center' });
-        doc.text(formatN(item.precioUnitario), colX[3] + 25, rowY + (rowH/2) + 1.5, { align: 'right' });
-        doc.text(`${item.descuento || 0}%`, colX[4] + 8, rowY + (rowH/2) + 1.5, { align: 'center' });
-        doc.text(formatN(item.totalLinea), colX[5] + 25, rowY + (rowH/2) + 1.5, { align: 'right' });
+        
+        // Detalle
+        doc.text(String(item.descripcion || '').substring(0, 55).toUpperCase(), colPos[0] + 2, rowY + (rowH/2) + 1.5);
+        // Bultos
+        doc.text(String(item.bultos || '0'), colPos[1] + (colPos[2]-colPos[1])/2, rowY + (rowH/2) + 1.5, { align: 'center' });
+        // Cantidad
+        doc.text(String(item.cantidad || '0'), colPos[2] + (colPos[3]-colPos[2])/2, rowY + (rowH/2) + 1.5, { align: 'center' });
+        // Precio Unitario
+        doc.text(formatN(item.precioUnitario), colPos[4] - 1.5, rowY + (rowH/2) + 1.5, { align: 'right' });
+        // Descuento
+        doc.text(`${item.descuento || 0}%`, colPos[4] + (colPos[5]-colPos[4])/2, rowY + (rowH/2) + 1.5, { align: 'center' });
+        // Total Linea
+        doc.text(formatN(item.totalLinea), colPos[6] - 1.5, rowY + (rowH/2) + 1.5, { align: 'right' });
       }
     }
+    
+    // Línea final de la tabla (borde inferior)
+    doc.setDrawColor(EMERALD_DARK);
+    doc.setLineWidth(0.2);
+    doc.line(MARGIN, tableEndY, PAGE_WIDTH - MARGIN, tableEndY);
+
     drawFooter(doc, sale, items);
   });
 
