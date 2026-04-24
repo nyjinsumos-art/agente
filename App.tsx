@@ -257,7 +257,9 @@ const App: React.FC = () => {
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
             const itCantidad = Number(it.cantidad) || 0;
-            const key = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase().replace(/^DEVOLUCION\s+/i, '')}`;
+            // NUEVO: La clave de agrupación ahora incluye el flag isDevolucion para mantener líneas negativas separadas
+            const keyBase = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase().replace(/^DEVOLUCION\s+/i, '')}`;
+            const key = `${keyBase}_${it.isDevolucion ? 'neg' : 'pos'}`;
             
             if (mergedItemsMap.has(key)) {
               const existing = mergedItemsMap.get(key);
