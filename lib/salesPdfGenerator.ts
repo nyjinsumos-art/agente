@@ -89,19 +89,19 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
 
     y += clientH + 0.5;
 
-    // SECCIÓN DE LOGÍSTICA (AGENTE Y TRANSPORTISTA)
-    const agentH = 15;
+    // SECCIÓN DE LOGÍSTICA (UNA SOLA LÍNEA)
+    const agentH = 8;
     d.setFillColor(EMERALD_LIGHT);
     drawRoundedRect(d, MARGIN, y, CONTENT_WIDTH, agentH, 2, 'F');
-    d.setFontSize(10);
+    d.setFontSize(9);
     d.setTextColor(TEXT_BLACK);
+    d.setFont('helvetica', 'bold');
     
-    // Fila 1: Agente y su Teléfono
-    d.text(`AGENTE: ${(sale.agente_nombre || sale.agente || 'SIN ASIGNAR').toUpperCase()}`, MARGIN + 5, y + 6);
-    d.text(`TEL. AGENTE: ${sale.agente_tel || sale.agenteTel || 'S/D'}`, PAGE_WIDTH - MARGIN - 5, y + 6, { align: 'right' });
+    const agenteInfo = `AGENTE: ${(sale.agente_nombre || sale.agente || 'S/A').toUpperCase()}`;
+    const telInfo = `TEL: ${sale.agente_tel || sale.agenteTel || 'S/D'}`;
+    const transpInfo = `TRANSP: ${(sale.transportista_nombre || sale.transportista || 'REPARTO PROPIO').toUpperCase()}`;
     
-    // Fila 2: Transportista
-    d.text(`TRANSPORTISTA: ${(sale.transportista_nombre || sale.transportista || 'REPARTO PROPIO').toUpperCase()}`, MARGIN + 5, y + 11);
+    d.text(`${agenteInfo}  |  ${telInfo}  |  ${transpInfo}`, MARGIN + 5, y + 5.5);
 
     y += agentH + 0.5;
 
