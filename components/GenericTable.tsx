@@ -150,13 +150,15 @@ const GenericTable: React.FC<GenericTableProps> = ({
   const formatCellValue = useCallback((val: any, colName: string): any => {
     const lowerCol = colName.toLowerCase();
     
+    // Formateo de fechas: quitar hora y convertir a DD/MM/YYYY
     if ((lowerCol.includes('fecha') || lowerCol.includes('modificacion') || lowerCol.includes('creacion') || lowerCol.includes('actualizado')) && val && val !== '-') {
       try {
-        const dateStr = String(val);
+        const dateStr = String(val).split(' ')[0].split('T')[0]; // Tomar solo la parte de la fecha
         const match = dateStr.match(/(\d{4})-(\d{2})-(\d{2})/);
         if (match) {
           return `${match[3]}/${match[2]}/${match[1]}`;
         }
+        return dateStr; // Si ya está en otro formato pero sin hora
       } catch (e) { 
         return val; 
       }
@@ -288,7 +290,7 @@ const GenericTable: React.FC<GenericTableProps> = ({
                           <span className="text-[11px] font-black uppercase tracking-widest">Siguiente Boleta</span>
                        </div>
                     ) : isBlocked ? (
-                      <div className="px-4 py-2 bg-emerald-600 text-white rounded-2xl border border-emerald-700 flex items-center gap-2">
+                      <div className="px-4 py-2 bg-emerald-600 text-white rounded-2xl border border-rose-700 flex items-center gap-2">
                          <CheckCircle2 size={14} />
                          <span className="text-[11px] font-black uppercase tracking-widest">Finalizado</span>
                       </div>
