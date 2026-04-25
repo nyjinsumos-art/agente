@@ -75,6 +75,11 @@ const ArticleForm: React.FC<any> = ({ onCancel, onSave, initialData, providers =
     e.preventDefault();
     setIsPending(true);
     try {
+      // Generar timestamp actual para la base de datos
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      const localISOTime = (new Date(now.getTime() - offset)).toISOString().slice(0, 19).replace('T', ' ');
+
       await onSave({
         ...formData,
         categoria: formData.categoria.trim().toUpperCase(),
@@ -82,7 +87,8 @@ const ArticleForm: React.FC<any> = ({ onCancel, onSave, initialData, providers =
         precio_venta: parseFloat(formData.precio_venta) || 0,
         unidades: parseInt(formData.unidades) || 0,
         unidad_bulto: formData.unidad_bulto === '' ? 0 : parseInt(formData.unidad_bulto),
-        cantidad_minima: parseInt(formData.cantidad_minima) || 5
+        cantidad_minima: parseInt(formData.cantidad_minima) || 5,
+        fecha_modificacion: localISOTime // Forzamos la actualización de la fecha en la DB
       });
     } catch (err: any) { setLocalError(err.message); } finally { setIsPending(false); }
   };
