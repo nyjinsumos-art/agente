@@ -19,7 +19,7 @@ const formatN = (num: any, decimals = 2) => {
   });
 };
 
-export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?: boolean, companyData?: any } = {}) => {
+export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?: boolean, companyData?: any, clients?: any[] } = {}) => {
   const salesArray = Array.isArray(saleOrSales) ? saleOrSales : [saleOrSales];
   if (salesArray.length === 0) return;
 
@@ -29,7 +29,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     format: 'a4'
   });
 
-  const { companyData } = options;
+  const { companyData, clients = [] } = options;
   const MARGIN = 5;
   const PAGE_WIDTH = 210;
   const PAGE_HEIGHT = 297;
@@ -76,8 +76,19 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setFont('times', 'bold');
     d.setFontSize(12);
     
-    const rawClientId = sale.cliente_id || sale.id || sale.id_cliente || '0';
-    const clienteIdLabel = String(rawClientId).padStart(4, '0');
+    // Búsqueda del ID real del cliente en la tabla maestra
+    let realClientId = sale.cliente_id;
+    if (clients.length > 0) {
+      const clientName = (sale.nombre_comercial || sale.cliente || "").trim().toUpperCase();
+      const found = clients.find((c: any) => 
+        (c.razon_social || "").trim().toUpperCase() === clientName ||
+        (c.nombre_comercial || "").trim().toUpperCase() === clientName ||
+        String(c.id) === String(sale.cliente_id)
+      );
+      if (found) realClientId = found.id;
+    }
+
+    const clienteIdLabel = String(realClientId || '0').padStart(4, '0');
     
     d.text(`ID CLIENTE: ${clienteIdLabel}`, MARGIN + 5, y + 6.5);
     d.text(`TEL: ${sale.cliente_tel || sale.telefono || 'S/D'}`, PAGE_WIDTH - MARGIN - 5, y + 6.5, { align: 'right' });

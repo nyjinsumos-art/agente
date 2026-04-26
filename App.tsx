@@ -257,7 +257,6 @@ const App: React.FC = () => {
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
             const itCantidad = Number(it.cantidad) || 0;
-            // NUEVO: La clave de agrupación ahora incluye el flag isDevolucion para mantener líneas negativas separadas
             const keyBase = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase().replace(/^DEVOLUCION\s+/i, '')}`;
             const key = `${keyBase}_${it.isDevolucion ? 'neg' : 'pos'}`;
             
@@ -492,7 +491,7 @@ const App: React.FC = () => {
                         <span className="text-sm font-black">$ {formatCurrency(totalVentasDia)}</span>
                       </div>
                     }
-                    afterAddContent={selectedBudgetIds.length > 0 && (<button onClick={() => { const selectedSales = data.budgets.filter((b: any) => selectedBudgetIds.includes(b.presupuesto_id || b.id)); generateSalesPDF(selectedSales, { companyData: data.empresa?.[0], printOnly: true }); }} className="h-11 px-4 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-xl active:scale-95 transition-all gap-2"><Printer size={18} /><span className="text-xs font-black">{selectedBudgetIds.length}</span></button>)} 
+                    afterAddContent={selectedBudgetIds.length > 0 && (<button onClick={() => { const selectedSales = data.budgets.filter((b: any) => selectedBudgetIds.includes(b.presupuesto_id || b.id)); generateSalesPDF(selectedSales, { companyData: data.empresa?.[0], clients: data.clients, printOnly: true }); }} className="h-11 px-4 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-xl active:scale-95 transition-all gap-2"><Printer size={18} /><span className="text-xs font-black">{selectedBudgetIds.length}</span></button>)} 
                   />
                 )}
                 {currentView === ViewState.PEDIDOS && (
