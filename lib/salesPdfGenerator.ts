@@ -74,7 +74,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     drawRoundedRect(d, MARGIN, y, CONTENT_WIDTH, clientH, 4, 'D');
     d.setTextColor(TEXT_BLACK);
     d.setFont('times', 'bold');
-    d.setFontSize(11);
+    d.setFontSize(12);
     
     const rawClientId = sale.cliente_id || sale.id || sale.id_cliente || '0';
     const clienteIdLabel = String(rawClientId).padStart(4, '0');
@@ -93,7 +93,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     const agentH = 8;
     d.setFillColor(EMERALD_LIGHT);
     drawRoundedRect(d, MARGIN, y, CONTENT_WIDTH, agentH, 2, 'F');
-    d.setFontSize(9);
+    d.setFontSize(12);
     d.setTextColor(TEXT_BLACK);
     d.setFont('times', 'bold');
     
@@ -101,7 +101,7 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     const telInfo = `TEL: ${sale.agente_tel || sale.agenteTel || 'S/D'}`;
     const transpInfo = `TRANSP: ${(sale.transportista_nombre || sale.transportista || 'REPARTO PROPIO').toUpperCase()}`;
     
-    d.text(`${agenteInfo}  |  ${telInfo}  |  ${transpInfo}`, MARGIN + 5, y + 5.5);
+    d.text(`${agenteInfo}                ${telInfo}                  ${transpInfo}`, MARGIN + 5, y + 5.5);
 
     y += agentH + 0.5;
 
@@ -112,12 +112,12 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     // Posiciones de columnas para líneas verticales
     const colPos = [MARGIN, MARGIN + 118, MARGIN + 130, MARGIN + 142, MARGIN + 164, MARGIN + 178, PAGE_WIDTH - MARGIN];
     
-    d.text("DETALLE", colPos[0] + 2, y + 6);
-    d.text("BULT", colPos[1] + 1, y + 6);
-    d.text("CANT", colPos[2] + 1, y + 6);
-    d.text("P. UNIT", colPos[3] + 1, y + 6);
-    d.text("DESC%", colPos[4] + 1, y + 6);
-    d.text("TOTAL", colPos[5] + 1, y + 6);
+    d.text("                  DETALLE", colPos[0] + 2, y + 6);
+    d.text("BLT", colPos[1] + 1, y + 6);
+    d.text("CAN", colPos[2] + 1, y + 6);
+    d.text("  P.UNIT", colPos[3] + 1, y + 6);
+    d.text("   D %", colPos[4] + 1, y + 6);
+    d.text(" TOTAL", colPos[5] + 1, y + 6);
 
     return { y: y + tableHeaderH, colPos };
   };
@@ -131,11 +131,11 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     const descuentoPct = Number(sale.descuento_global) || 0;
     const descuentoVal = subtotalVal * (descuentoPct / 100);
 
-    d.setFontSize(14);
+    d.setFontSize(20);
     d.text(`TOTAL: $ ${formatN(sale.total)}`, PAGE_WIDTH - MARGIN - 8, FOOTER_Y + 11, { align: 'right' });
-    d.setFontSize(12);
+    d.setFontSize(17);
     d.text(`SUBTOTAL: $ ${formatN(subtotalVal)}`, MARGIN + 8, FOOTER_Y + 8);
-    d.text(`DESCUENTO DE ${descuentoPct}% = $ ${formatN(descuentoVal)}`, MARGIN + 8, FOOTER_Y + 15);
+    d.text(`DESCUENTO DE ${descuentoPct}% - $ ${formatN(descuentoVal)}`, MARGIN + 8, FOOTER_Y + 15);
   };
 
   salesArray.forEach((sale, idx) => {
@@ -163,13 +163,13 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
       
       // Dibujar línea horizontal debajo de cada fila
       doc.setDrawColor(200, 200, 200);
-      doc.setLineWidth(0.1);
+      doc.setLineWidth(0.5);
       doc.line(MARGIN, rowY + rowH, PAGE_WIDTH - MARGIN, rowY + rowH);
       
       const item = items[i];
       if (item) {
         doc.setTextColor(TEXT_BLACK);
-        doc.setFontSize(9);
+        doc.setFontSize(12);
         doc.setFont('times', 'bold');
         
         // Detalle
