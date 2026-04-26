@@ -169,10 +169,12 @@ const App: React.FC = () => {
       
       let currentOrdersState = data.orders || [];
 
+      // 1. Limpieza previa si es edición
       if (isBudget && budgetId) {
         currentOrdersState = await cleanupOrdersFromBudget(budgetId);
       }
 
+      // 2. Guardar el presupuesto
       const result = await safeFetch(`${API_URL}?action=save&table=${table}&admin_id=${session.admin_id}`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' }, 
@@ -181,10 +183,12 @@ const App: React.FC = () => {
       
       if (result.error) throw new Error(result.error);
 
+      // 3. Lógica de Abastecimiento Automático
       if (isBudget && payload.estado !== 'Anulado' && (payload.tipo === 'Venta' || payload.tipo === 'Presupuesto')) {
         const pId = result.last_id || budgetId;
         const targetDate = String(payload.fecha || '').split(' ')[0] || getArgentinaDate();
         
+        // Agrupar ítems por proveedor
         const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
           const cantidadNum = Number(item.cantidad) || 0;
           const bultosNum = (item.bultos === '' || item.bultos === null || item.bultos === undefined) ? 0 : Number(item.bultos) || 0;
@@ -215,6 +219,7 @@ const App: React.FC = () => {
           acc[nombreProv].push({
             ...item,
             cantidad: cantidadFinal,
+            bultos: bultosNum,
             descripcion: descripcionFinal,
             origin_presupuesto_id: pId,
             costo_unitario: costoReal,
@@ -246,6 +251,7 @@ const App: React.FC = () => {
                 : (Array.isArray(existingOrder.items) ? existingOrder.items : []);
             } catch(e) { currentOrderItems = []; }
             
+            // FILTRO CRÍTICO: Eliminar cualquier ítem que ya pertenezca a este presupuesto (evita duplicación por re-guardado)
             const itemsFromOtherSources = currentOrderItems.filter((it: any) => 
               !it.origin_presupuesto_id || String(it.origin_presupuesto_id) !== String(pId)
             );
@@ -254,9 +260,12 @@ const App: React.FC = () => {
             finalItems = newItemsFromThisBudget;
           }
 
+          // Consolidación final de ítems en el pedido
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
             const itCantidad = Number(it.cantidad) || 0;
+            const itBultos = (it.bultos === '' || it.bultos === null || it.bultos === undefined) ? 0 : Number(it.bultos);
+            
             const keyBase = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase().replace(/^DEVOLUCION\s+/i, '')}`;
             const key = `${keyBase}_${it.isDevolucion ? 'neg' : 'pos'}`;
             
@@ -264,9 +273,8 @@ const App: React.FC = () => {
               const existing = mergedItemsMap.get(key);
               existing.cantidad = Number(existing.cantidad) + itCantidad;
               
-              const b1 = (it.bultos === '' || it.bultos === null || it.bultos === undefined) ? 0 : Number(it.bultos);
               const b2 = (existing.bultos === '' || existing.bultos === null || existing.bultos === undefined) ? 0 : Number(existing.bultos);
-              const sumBultos = b1 + b2;
+              const sumBultos = itBultos + b2;
               existing.bultos = sumBultos !== 0 ? sumBultos : '';
               
               if (existing.cantidad < 0 && !existing.descripcion.toUpperCase().startsWith('DEVOLUCION')) {
