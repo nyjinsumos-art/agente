@@ -254,10 +254,11 @@ const App: React.FC = () => {
             finalItems = newItemsFromThisBudget;
           }
 
-          // Consolidación final de ítems en el pedido para evitar líneas repetidas del mismo producto
+          // IMPORTANTE: No consolidamos ítems de diferentes presupuestos para mantener la trazabilidad.
+          // Solo consolidamos ítems que tengan el MISMO origin_presupuesto_id y MISMO producto.
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
-            const key = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase()}`;
+            const key = `${it.origin_presupuesto_id || 'manual'}_${it.articleId || it.descripcion}`;
             
             if (mergedItemsMap.has(key)) {
               const existing = mergedItemsMap.get(key);
