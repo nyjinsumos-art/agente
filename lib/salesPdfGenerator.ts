@@ -56,8 +56,8 @@ export const generateSalesPDF = (saleOrSales: any | any[], options: { printOnly?
     d.setFont('times', 'bold');
     d.text((companyData?.nombre || "DISTRIBUIDORA JM").toUpperCase(), MARGIN + 6, y + 9);
     
-    d.setFontSize(11);
-    d.setFont('times', 'normal');
+    d.setFontSize(13);
+    d.setFont('times', 'bold');
     d.text(`TEL: ${companyData?.telefono || '11-4171-2007'}`, MARGIN + 6, y + 16);
     d.text(`LOC: ${(companyData?.localidad || 'C.A.B.A').toUpperCase()}`, MARGIN + 6, y + 22);
 

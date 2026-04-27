@@ -63,14 +63,14 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     d.setFillColor(APP_COLOR);
     drawRoundedRect(d, MARGIN, y, CONTENT_WIDTH, headerHeight, 4, 'F');
     d.setTextColor(255, 255, 255);
-    d.setFont('helvetica', 'bold');
+    d.setFont('times', 'bold');
     d.setFontSize(14);
     
     const nombreEmpresa = companyData?.nombre || "GESTOR-MAS DISTRIBUCIÓN";
     const actividadEmpresa = companyData?.actividad || "SISTEMA DE GESTIÓN EMPRESARIAL";
     
     d.text(nombreEmpresa.toUpperCase(), MARGIN + 5, y + 9);
-    d.setFontSize(9);
+    d.setFontSize(11);
     d.text(actividadEmpresa.toUpperCase(), MARGIN + 5, y + 16.5);
     d.text("ORDEN DE COMPRA A PROVEEDOR", MARGIN + 5, y + 23);
 
@@ -92,9 +92,9 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     const provNom = order.proveedor || order.proveedor_nombre || '-';
     d.setTextColor(30, 41, 59);
     d.setFontSize(14);
-    d.setFont('helvetica', 'bold');
+    d.setFont('times', 'bold');
     d.text(`PROVEEDOR: ${provNom.toUpperCase()}`, MARGIN + 5, y + 9);
-    d.setFontSize(12);
+    d.setFontSize(13);
     d.setFont('helvetica', 'normal');
     d.text(`DIR: ${order.proveedor_direccion || '-'}`, MARGIN + 5, y + 16);
     d.text(`TEL: ${order.proveedor_telefono || '-'}`, MARGIN + 5, y + 23);
@@ -110,8 +110,8 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     d.roundedRect(MARGIN, y, CONTENT_WIDTH, tableHeaderHeight, 2, 2, 'F');
     d.setTextColor(255, 255, 255);
     d.setFontSize(10);
-    d.setFont('helvetica', 'bold');
-    const headers = ["PRODUCTO", "BULTO", "CANT", "PRECIO U.", "TOTAL"];
+    d.setFont('times', 'bold');
+    const headers = ["PRODUCTO", "BLTO", "CANT", "   PRECIO U.", "TOTAL"];
     headers.forEach((h, i) => d.text(h, colPos[i] + (colWidths[i] / 2), y + 6, { align: 'center' }));
 
     y += tableHeaderHeight + 0.3; 
@@ -121,7 +121,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
 
   const drawFooterArea = (d: jsPDF, order: any, totalBultos: number) => {
     d.setFontSize(15);
-    d.setFont('helvetica', 'bold');
+    d.setFont('times', 'bold');
     const textY = FOOTER_Y + 8.5;
     const colWidths = [110, 12, 12, 33, 33]; 
     const colPos = [MARGIN, MARGIN + 110, MARGIN + 122, MARGIN + 134, MARGIN + 167];
@@ -176,8 +176,8 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
 
         const item = itemsList[currentItemIdx];
         if (item) {
-          doc.setFontSize(11); // Reducido ligeramente para acomodar 25 filas
-          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(14); // Reducido ligeramente para acomodar 25 filas
+          doc.setFont('times', 'bold');
           doc.setTextColor(30, 41, 59);
           
           const desc = String(item.descripcion || '-').toUpperCase();
