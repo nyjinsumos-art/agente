@@ -120,35 +120,35 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     return { y, colWidths, colPos };
   };
 
-  const drawFooterArea = (d: jsPDF, order: any, totalBultos: number) => {
-    d.setFontSize(15);
+  const drawFooterArea = (d: jsPDF, order: any, totalBultos: number, totalItems: number) => {
+    d.setFontSize(12);
     d.setFont('times', 'bold');
-    const textY = FOOTER_Y + 8.5;
-    const colWidths = [130, 10, 10, 25, 25]; 
-    const colPos = [MARGIN, MARGIN + 130, MARGIN + 140, MARGIN + 150, MARGIN + 175];
-
-    const valStr = String(totalBultos);
-    const labelStr = "TOTAL BULTOS:";
-    const spaces = "   "; 
+    const textY = FOOTER_Y + 7.5;
     
-    const bultoColCenter = colPos[1] + (colWidths[1] / 2);
-    const valWidth = d.getTextWidth(valStr);
-    const valX = bultoColCenter;
-    const labelX = valX - (valWidth / 2) - d.getTextWidth(spaces);
-
+    // Caja 1: Total Bultos
+    const bultosText = `TOTAL BULTOS: ${totalBultos}`;
+    const bW = d.getTextWidth(bultosText) + 10;
     d.setFillColor(APP_COLOR);
-    drawRoundedRect(d, MARGIN, FOOTER_Y, (colPos[2] - MARGIN + 5), FOOTER_HEIGHT, 2, 'F');
+    drawRoundedRect(d, MARGIN, FOOTER_Y, bW, FOOTER_HEIGHT, 2, 'F');
     d.setTextColor(255, 255, 255);
-    d.text(labelStr, labelX, textY, { align: 'right' }); 
-    d.text(valStr, valX, textY, { align: 'center' }); 
+    d.text(bultosText, MARGIN + 5, textY);
 
+    // Caja 2: Total Paradas (Items)
+    const itemsText = `TOTAL PARADAS: ${totalItems}`;
+    const iW = d.getTextWidth(itemsText) + 10;
+    const iX = MARGIN + bW + 5;
+    d.setFillColor(APP_COLOR);
+    drawRoundedRect(d, iX, FOOTER_Y, iW, FOOTER_HEIGHT, 2, 'F');
+    d.text(itemsText, iX + 5, textY);
+
+    // Caja 3: Total $
     const totalV = `$ ${formatN(order.total || 0)}`;
     const tCombined = `TOTAL: ${totalV}`;
-    const tW = d.getTextWidth(tCombined) + 12;
+    const tW = d.getTextWidth(tCombined) + 10;
     const tX = PAGE_WIDTH - MARGIN - tW;
     d.setFillColor(APP_COLOR);
     drawRoundedRect(d, tX, FOOTER_Y, tW, FOOTER_HEIGHT, 2, 'F');
-    d.text(tCombined, tX + 6, textY);
+    d.text(tCombined, tX + 5, textY);
   };
 
   orders.forEach((order, orderIndex) => {
@@ -163,6 +163,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     let rawItems = order.items;
     if (typeof rawItems === 'string') { try { rawItems = JSON.parse(rawItems); } catch (e) { rawItems = []; } }
     const itemsList = Array.isArray(rawItems) ? [...rawItems] : [];
+    const totalItemsCount = itemsList.length;
     
     let currentItemIdx = 0;
 
@@ -216,7 +217,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
         break;
       }
     }
-    drawFooterArea(doc, order, totalBultosCount);
+    drawFooterArea(doc, order, totalBultosCount, totalItemsCount);
   });
 
   if (options.printOnly) {
