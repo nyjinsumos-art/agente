@@ -254,11 +254,15 @@ const App: React.FC = () => {
             finalItems = newItemsFromThisBudget;
           }
 
-          // IMPORTANTE: No consolidamos ítems de diferentes presupuestos para mantener la trazabilidad.
-          // Solo consolidamos ítems que tengan el MISMO origin_presupuesto_id y MISMO producto.
+          // IMPORTANTE: Consolidación inteligente. 
+          // Solo mezclamos ítems que vienen del MISMO presupuesto o que son AMBOS manuales.
+          // Esto evita que al borrar un presupuesto se borre la carga manual del mismo producto.
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
-            const key = `${it.origin_presupuesto_id || 'manual'}_${it.articleId || it.descripcion}`;
+            // La clave incluye el origen para que no se mezclen manuales con automáticos
+            const sourceKey = it.origin_presupuesto_id ? `budget_${it.origin_presupuesto_id}` : 'manual';
+            const productKey = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase()}`;
+            const key = `${sourceKey}_${productKey}`;
             
             if (mergedItemsMap.has(key)) {
               const existing = mergedItemsMap.get(key);
