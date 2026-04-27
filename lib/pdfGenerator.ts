@@ -3,6 +3,7 @@
  * - Set FIXED_ROWS to 25 per page.
  * - Adjusted table body line spacing to 0.3mm from vertical borders.
  * - Footer labels (Bultos & Total) aligned precisely with table columns.
+ * - Removed items count legend.
  */
 
 import jsPDF from 'jspdf';
@@ -121,7 +122,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     return { y };
   };
 
-  const drawFooterArea = (d: jsPDF, order: any, totalBultos: number, totalItems: number) => {
+  const drawFooterArea = (d: jsPDF, order: any, totalBultos: number) => {
     d.setFontSize(15);
     d.setFont('times', 'bold');
     const textY = FOOTER_Y + 7.5;
@@ -129,7 +130,6 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     // Caja 1: Total Bultos (Alineado con columna BLTO)
     const bultosVal = String(totalBultos);
     const bLabel = "TOTAL BLT: ";
-    const bXCenter = colPos[1] + (colWidths[1] / 2);
     
     d.setFillColor(APP_COLOR);
     // Dibujamos una caja que abarque un poco más para que la etiqueta no quede apretada
@@ -146,11 +146,6 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     // Caja alineada al final de la columna total
     drawRoundedRect(d, colPos[4] - 5, FOOTER_Y, colWidths[4] + 5, FOOTER_HEIGHT, 2, 'F');
     d.text(`${tLabel}${totalVal}`, tXEnd - 2, textY, { align: 'right' });
-
-    // Conteo de ítems (Informativo, en el espacio del producto)
-    d.setTextColor(30, 41, 59);
-    d.setFontSize(9);
-    d.text(`${totalItems} ÍTEMS EN LISTA`, MARGIN + 5, textY);
   };
 
   orders.forEach((order, orderIndex) => {
@@ -165,7 +160,6 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     let rawItems = order.items;
     if (typeof rawItems === 'string') { try { rawItems = JSON.parse(rawItems); } catch (e) { rawItems = []; } }
     const itemsList = Array.isArray(rawItems) ? [...rawItems] : [];
-    const totalItemsCount = itemsList.length;
     
     let currentItemIdx = 0;
 
@@ -217,7 +211,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
         break;
       }
     }
-    drawFooterArea(doc, order, totalBultosCount, totalItemsCount);
+    drawFooterArea(doc, order, totalBultosCount);
   });
 
   if (options.printOnly) {
