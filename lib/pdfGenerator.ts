@@ -2,7 +2,7 @@
  * ATENTION DEVELOPER: Strictly modified Order PDF Generator.
  * - Set FIXED_ROWS to 25 per page.
  * - Adjusted table body line spacing to 0.3mm from vertical borders.
- * - Footer labels (Bultos & Total) separated at corners.
+ * - Footer labels (Bultos & Total) aligned precisely with table columns.
  */
 
 import jsPDF from 'jspdf';
@@ -47,12 +47,16 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
   const APP_COLOR = '#059669'; 
   const DARK_APP_COLOR = '#065f46'; 
 
-  const FIXED_ROWS = 25; // Protocolo estricto de 25 filas
+  const FIXED_ROWS = 25; 
   const FOOTER_HEIGHT = 12; 
   const GAP_TABLE_FOOTER = 0.3; 
   
   const FOOTER_Y = PAGE_HEIGHT - BOTTOM_MARGIN - FOOTER_HEIGHT; 
   const TABLE_END_Y = FOOTER_Y - GAP_TABLE_FOOTER; 
+
+  // Definición de columnas compartida para alineación
+  const colWidths = [130, 10, 10, 25, 25]; 
+  const colPos = [MARGIN, MARGIN + 130, MARGIN + 140, MARGIN + 150, MARGIN + 175];
 
   const drawRoundedRect = (d: jsPDF, x: number, y: number, w: number, h: number, radius: number = 3, style: string = 'D') => {
     d.roundedRect(x, y, w, h, radius, radius, style);
@@ -104,9 +108,6 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     y += provHeight + 0.3;
 
     const tableHeaderHeight = 9.5;
-    const colWidths = [130, 10, 10, 25, 25]; 
-    const colPos = [MARGIN, MARGIN + 130, MARGIN + 140, MARGIN + 150, MARGIN + 175];
-
     d.setFillColor(APP_COLOR);
     d.roundedRect(MARGIN, y, CONTENT_WIDTH, tableHeaderHeight, 2, 2, 'F');
     d.setTextColor(255, 255, 255);
@@ -117,43 +118,45 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
 
     y += tableHeaderHeight + 0.3; 
 
-    return { y, colWidths, colPos };
+    return { y };
   };
 
   const drawFooterArea = (d: jsPDF, order: any, totalBultos: number, totalItems: number) => {
-    d.setFontSize(13);
+    d.setFontSize(11);
     d.setFont('times', 'bold');
     const textY = FOOTER_Y + 7.5;
     
-    // Caja 1: Total Bultos (Alineado a la IZQUIERDA)
-    const bultosText = `TOTAL BULTOS: ${totalBultos}`;
-    const bW = d.getTextWidth(bultosText) + 12;
+    // Caja 1: Total Bultos (Alineado con columna BLTO)
+    const bultosVal = String(totalBultos);
+    const bLabel = "TOTAL BLT: ";
+    const bXCenter = colPos[1] + (colWidths[1] / 2);
+    
     d.setFillColor(APP_COLOR);
-    drawRoundedRect(d, MARGIN, FOOTER_Y, bW, FOOTER_HEIGHT, 2, 'F');
+    // Dibujamos una caja que abarque un poco más para que la etiqueta no quede apretada
+    drawRoundedRect(d, colPos[1] - 15, FOOTER_Y, 30, FOOTER_HEIGHT, 2, 'F');
     d.setTextColor(255, 255, 255);
-    d.text(bultosText, MARGIN + 6, textY);
+    d.text(`${bLabel}${bultosVal}`, colPos[1] + (colWidths[1]/2), textY, { align: 'center' });
 
-    // Caja 2: Total $ (Alineado a la DERECHA)
-    const totalV = `$ ${formatN(order.total || 0)}`;
-    const tCombined = `TOTAL: ${totalV}`;
-    const tW = d.getTextWidth(tCombined) + 18;
-    const tX = PAGE_WIDTH - MARGIN - tW;
+    // Caja 2: Total $ (Alineado con columna TOTAL)
+    const totalVal = `$ ${formatN(order.total || 0)}`;
+    const tLabel = "TOTAL: ";
+    const tXEnd = colPos[4] + colWidths[4];
+    
     d.setFillColor(APP_COLOR);
-    drawRoundedRect(d, tX, FOOTER_Y, tW, FOOTER_HEIGHT, 2, 'F');
-    d.text(tCombined, tX + 9, textY);
+    // Caja alineada al final de la columna total
+    drawRoundedRect(d, colPos[4] - 5, FOOTER_Y, colWidths[4] + 5, FOOTER_HEIGHT, 2, 'F');
+    d.text(`${tLabel}${totalVal}`, tXEnd - 2, textY, { align: 'right' });
 
-    // Conteo de ítems en el centro (Separado de los totales principales)
+    // Conteo de ítems (Informativo, en el espacio del producto)
     d.setTextColor(30, 41, 59);
-    d.setFontSize(10);
-    const itemsText = `${totalItems} ÍTEMS EN LISTA`;
-    const itemsW = d.getTextWidth(itemsText);
-    d.text(itemsText, (PAGE_WIDTH / 2) - (itemsW / 2), textY);
+    d.setFontSize(9);
+    d.text(`${totalItems} ÍTEMS EN LISTA`, MARGIN + 5, textY);
   };
 
   orders.forEach((order, orderIndex) => {
     if (orderIndex > 0) doc.addPage();
 
-    let { y: currentY, colWidths, colPos } = drawHeaderAndProvider(doc, order, MARGIN);
+    let { y: currentY } = drawHeaderAndProvider(doc, order, MARGIN);
     const tableStartY = currentY;
     const availableTableHeight = TABLE_END_Y - tableStartY;
     const rowH = availableTableHeight / FIXED_ROWS; 
