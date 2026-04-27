@@ -2,6 +2,7 @@
  * ATENTION DEVELOPER: Strictly modified Order PDF Generator.
  * - Set FIXED_ROWS to 25 per page.
  * - Adjusted table body line spacing to 0.3mm from vertical borders.
+ * - Footer labels (Bultos & Total) separated at corners.
  */
 
 import jsPDF from 'jspdf';
@@ -46,7 +47,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
   const APP_COLOR = '#059669'; 
   const DARK_APP_COLOR = '#065f46'; 
 
-  const FIXED_ROWS = 25; // Actualizado a 25 filas por hoja
+  const FIXED_ROWS = 25; // Protocolo estricto de 25 filas
   const FOOTER_HEIGHT = 12; 
   const GAP_TABLE_FOOTER = 0.3; 
   
@@ -103,7 +104,6 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     y += provHeight + 0.3;
 
     const tableHeaderHeight = 9.5;
-    // Ajuste de anchos: Producto (130), Bulto (10), Cant (10), Precio (25), Total (25)
     const colWidths = [130, 10, 10, 25, 25]; 
     const colPos = [MARGIN, MARGIN + 130, MARGIN + 140, MARGIN + 150, MARGIN + 175];
 
@@ -121,34 +121,33 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
   };
 
   const drawFooterArea = (d: jsPDF, order: any, totalBultos: number, totalItems: number) => {
-    d.setFontSize(12);
+    d.setFontSize(13);
     d.setFont('times', 'bold');
     const textY = FOOTER_Y + 7.5;
     
-    // Caja 1: Total Bultos
+    // Caja 1: Total Bultos (Alineado a la IZQUIERDA)
     const bultosText = `TOTAL BULTOS: ${totalBultos}`;
-    const bW = d.getTextWidth(bultosText) + 10;
+    const bW = d.getTextWidth(bultosText) + 12;
     d.setFillColor(APP_COLOR);
     drawRoundedRect(d, MARGIN, FOOTER_Y, bW, FOOTER_HEIGHT, 2, 'F');
     d.setTextColor(255, 255, 255);
-    d.text(bultosText, MARGIN + 5, textY);
+    d.text(bultosText, MARGIN + 6, textY);
 
-    // Caja 2: Total Paradas (Items)
-    const itemsText = `TOTAL PARADAS: ${totalItems}`;
-    const iW = d.getTextWidth(itemsText) + 10;
-    const iX = MARGIN + bW + 5;
-    d.setFillColor(APP_COLOR);
-    drawRoundedRect(d, iX, FOOTER_Y, iW, FOOTER_HEIGHT, 2, 'F');
-    d.text(itemsText, iX + 5, textY);
-
-    // Caja 3: Total $
+    // Caja 2: Total $ (Alineado a la DERECHA)
     const totalV = `$ ${formatN(order.total || 0)}`;
     const tCombined = `TOTAL: ${totalV}`;
-    const tW = d.getTextWidth(tCombined) + 10;
+    const tW = d.getTextWidth(tCombined) + 18;
     const tX = PAGE_WIDTH - MARGIN - tW;
     d.setFillColor(APP_COLOR);
     drawRoundedRect(d, tX, FOOTER_Y, tW, FOOTER_HEIGHT, 2, 'F');
-    d.text(tCombined, tX + 5, textY);
+    d.text(tCombined, tX + 9, textY);
+
+    // Conteo de ítems en el centro (Separado de los totales principales)
+    d.setTextColor(30, 41, 59);
+    d.setFontSize(10);
+    const itemsText = `${totalItems} ÍTEMS EN LISTA`;
+    const itemsW = d.getTextWidth(itemsText);
+    d.text(itemsText, (PAGE_WIDTH / 2) - (itemsW / 2), textY);
   };
 
   orders.forEach((order, orderIndex) => {
@@ -172,13 +171,11 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
         const rowY = tableStartY + (i * rowH);
         doc.setDrawColor(DARK_APP_COLOR);
         doc.setLineWidth(0.1);
-        
-        // Línea horizontal con espacio de 0.3mm respecto a los bordes verticales
         doc.line(MARGIN + 0.3, rowY + rowH, PAGE_WIDTH - MARGIN - 0.3, rowY + rowH);
 
         const item = itemsList[currentItemIdx];
         if (item) {
-          doc.setFontSize(14); // Reducido ligeramente para acomodar 25 filas
+          doc.setFontSize(13); 
           doc.setFont('times', 'bold');
           doc.setTextColor(30, 41, 59);
           
