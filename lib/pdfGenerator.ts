@@ -103,8 +103,9 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     y += provHeight + 0.3;
 
     const tableHeaderHeight = 9.5;
-    const colWidths = [110, 12, 12, 33, 33]; 
-    const colPos = [MARGIN, MARGIN + 110, MARGIN + 122, MARGIN + 134, MARGIN + 167];
+    // Ajuste de anchos: Producto (130), Bulto (10), Cant (10), Precio (25), Total (25)
+    const colWidths = [130, 10, 10, 25, 25]; 
+    const colPos = [MARGIN, MARGIN + 130, MARGIN + 140, MARGIN + 150, MARGIN + 175];
 
     d.setFillColor(APP_COLOR);
     d.roundedRect(MARGIN, y, CONTENT_WIDTH, tableHeaderHeight, 2, 2, 'F');
@@ -123,8 +124,8 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     d.setFontSize(15);
     d.setFont('times', 'bold');
     const textY = FOOTER_Y + 8.5;
-    const colWidths = [110, 12, 12, 33, 33]; 
-    const colPos = [MARGIN, MARGIN + 110, MARGIN + 122, MARGIN + 134, MARGIN + 167];
+    const colWidths = [130, 10, 10, 25, 25]; 
+    const colPos = [MARGIN, MARGIN + 130, MARGIN + 140, MARGIN + 150, MARGIN + 175];
 
     const valStr = String(totalBultos);
     const labelStr = "TOTAL BULTOS:";
