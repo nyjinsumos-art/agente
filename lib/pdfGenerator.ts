@@ -2,7 +2,7 @@
  * ATENTION DEVELOPER: Strictly modified Order PDF Generator.
  * - Set FIXED_ROWS to 25 per page.
  * - Adjusted table body line spacing to 0.3mm from vertical borders.
- * - Footer labels (Bultos & Total) aligned precisely with table columns.
+ * - Footer labels (TOTAL BLT & TOTAL) fully visible and aligned with columns.
  */
 
 import jsPDF from 'jspdf';
@@ -122,32 +122,39 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
   };
 
   const drawFooterArea = (d: jsPDF, order: any, totalBultos: number, totalItems: number) => {
-    d.setFontSize(11);
+    d.setFontSize(10);
     d.setFont('times', 'bold');
     const textY = FOOTER_Y + 7.5;
     
-    // Caja 1: Total Bultos (Alineado con columna BLTO)
-    const bultosVal = String(totalBultos);
-    const bLabel = "TOTAL BLT: ";
-    const bXCenter = colPos[1] + (colWidths[1] / 2);
-    
+    // 1. TOTAL BULTOS: Etiqueta y Valor
     d.setFillColor(APP_COLOR);
-    // Dibujamos una caja que abarque un poco más para que la etiqueta no quede apretada
-    drawRoundedRect(d, colPos[1] - 15, FOOTER_Y, 30, FOOTER_HEIGHT, 2, 'F');
+    // Caja que abarca el espacio previo a la columna BLTO
+    drawRoundedRect(d, colPos[1] - 25, FOOTER_Y, 35, FOOTER_HEIGHT, 2, 'F');
     d.setTextColor(255, 255, 255);
-    d.text(`${bLabel}${bultosVal}`, colPos[1] + (colWidths[1]/2), textY, { align: 'center' });
-
-    // Caja 2: Total $ (Alineado con columna TOTAL)
-    const totalVal = `$ ${formatN(order.total || 0)}`;
-    const tLabel = "TOTAL: ";
-    const tXEnd = colPos[4] + colWidths[4];
     
-    d.setFillColor(APP_COLOR);
-    // Caja alineada al final de la columna total
-    drawRoundedRect(d, colPos[4] - 5, FOOTER_Y, colWidths[4] + 5, FOOTER_HEIGHT, 2, 'F');
-    d.text(`${tLabel}${totalVal}`, tXEnd - 2, textY, { align: 'right' });
+    const bValueText = String(totalBultos);
+    const bLabelText = "TOTAL BLT:";
+    // Valor centrado en su columna (colPos[1])
+    d.text(bValueText, colPos[1] + (colWidths[1] / 2), textY, { align: 'center' });
+    // Título a la izquierda del valor
+    d.text(bLabelText, colPos[1] - 2, textY, { align: 'right' });
 
-    // Conteo de ítems (Informativo, en el espacio del producto)
+    // 2. MONTO TOTAL: Etiqueta y Valor
+    d.setFillColor(APP_COLOR);
+    // Caja alineada al final
+    const tBoxX = colPos[3]; 
+    const tBoxW = (PAGE_WIDTH - MARGIN) - tBoxX;
+    drawRoundedRect(d, tBoxX, FOOTER_Y, tBoxW, FOOTER_HEIGHT, 2, 'F');
+    
+    const tValueText = `$ ${formatN(order.total || 0)}`;
+    const tLabelText = "TOTAL:";
+    // Valor alineado a la derecha al final del cuadro
+    d.text(tValueText, PAGE_WIDTH - MARGIN - 3, textY, { align: 'right' });
+    // Título a la izquierda del valor numérico
+    const tValueWidth = d.getTextWidth(tValueText);
+    d.text(tLabelText, PAGE_WIDTH - MARGIN - tValueWidth - 6, textY, { align: 'right' });
+
+    // Conteo de ítems informativo
     d.setTextColor(30, 41, 59);
     d.setFontSize(9);
     d.text(`${totalItems} ÍTEMS EN LISTA`, MARGIN + 5, textY);
