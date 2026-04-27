@@ -127,30 +127,32 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     d.setFont('times', 'bold');
     const textY = FOOTER_Y + 7.5;
     
-    // Caja 1: Total Bultos
-    // Ajustamos el ancho para que quepa "TOTAL BLT: XX" y lo centramos respecto a la columna BLTO
-    const bultosVal = String(totalBultos);
-    const bText = `TOTAL BLT: ${bultosVal}`;
-    const bBoxWidth = 45; 
-    // Centramos la caja sobre la columna de bultos (colPos[1])
-    const bBoxX = colPos[1] + (colWidths[1] / 2) - (bBoxWidth / 2);
+    // 1. Etiqueta "TOTAL DE BULTOS" debajo de PRODUCTO (alineada a la derecha de la columna)
+    const bLabel = "TOTAL DE BULTOS";
+    const bLabelWidth = 50;
+    const bLabelX = colPos[1] - bLabelWidth - 2; // 2mm de margen antes de la columna BLTO
     
     d.setFillColor(APP_COLOR);
-    drawRoundedRect(d, bBoxX, FOOTER_Y, bBoxWidth, FOOTER_HEIGHT, 2, 'F');
+    drawRoundedRect(d, bLabelX, FOOTER_Y, bLabelWidth, FOOTER_HEIGHT, 2, 'F');
     d.setTextColor(255, 255, 255);
-    d.text(bText, colPos[1] + (colWidths[1] / 2), textY, { align: 'center' });
+    d.text(bLabel, bLabelX + (bLabelWidth / 2), textY, { align: 'center' });
 
-    // Caja 2: Total $
-    // Alineamos el borde derecho de la caja con el borde derecho de la tabla
+    // 2. Valor de Bultos debajo de BLTO
+    const bVal = String(totalBultos);
+    d.setFillColor(APP_COLOR);
+    drawRoundedRect(d, colPos[1], FOOTER_Y, colWidths[1], FOOTER_HEIGHT, 2, 'F');
+    d.text(bVal, colPos[1] + (colWidths[1] / 2), textY, { align: 'center' });
+
+    // 3. Espacio en blanco debajo de CANT (colPos[2]) - No dibujamos nada
+
+    // 4. Total en pesos debajo de TOTAL (colPos[4])
     const totalVal = `$ ${formatN(order.total || 0)}`;
-    const tText = `TOTAL: ${totalVal}`;
-    const tBoxWidth = 55; 
+    const tBoxWidth = 60; // Un poco más ancho para que quepa bien el símbolo $ y decimales
     const tBoxX = (PAGE_WIDTH - MARGIN) - tBoxWidth;
     
     d.setFillColor(APP_COLOR);
     drawRoundedRect(d, tBoxX, FOOTER_Y, tBoxWidth, FOOTER_HEIGHT, 2, 'F');
-    // Texto alineado a la derecha dentro de la caja
-    d.text(tText, (PAGE_WIDTH - MARGIN) - 3, textY, { align: 'right' });
+    d.text(`TOTAL: ${totalVal}`, (PAGE_WIDTH - MARGIN) - 3, textY, { align: 'right' });
   };
 
   orders.forEach((order, orderIndex) => {
