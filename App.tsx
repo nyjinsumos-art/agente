@@ -118,11 +118,11 @@ const App: React.FC = () => {
 
   useEffect(() => { if (session?.admin_id) syncData(); }, [session, syncData]);
 
-  const cleanupOrdersFromBudget = async (budgetId: any) => {
-    if (!session?.admin_id || !budgetId) return data.orders || [];
+  const cleanupOrdersFromBudget = async (budgetId: any, currentOrders: any[]) => {
+    if (!session?.admin_id || !budgetId) return currentOrders;
     
-    let currentOrders = [...(data.orders || [])];
-    const ordersToProcess = currentOrders.filter((o: any) => {
+    let updatedOrders = [...currentOrders];
+    const ordersToProcess = updatedOrders.filter((o: any) => {
       let items = [];
       try { 
         items = typeof o.items === 'string' ? JSON.parse(o.items) : (Array.isArray(o.items) ? o.items : []); 
@@ -145,7 +145,7 @@ const App: React.FC = () => {
 
       if (remainingItems.length === 0) {
         await safeFetch(`${API_URL}?action=delete&table=pedidos&id=${order.id}&admin_id=${session.admin_id}`);
-        currentOrders = currentOrders.filter(o => String(o.id) !== String(order.id));
+        updatedOrders = updatedOrders.filter(o => String(o.id) !== String(order.id));
       } else {
         const newTotal = remainingItems.reduce((sum: number, i: any) => sum + (Number(i.total_costo || i.totalLinea) || 0), 0);
         const updatedOrder = { ...order, items: remainingItems, total: Math.round(newTotal * 100) / 100 };
@@ -154,10 +154,10 @@ const App: React.FC = () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(updatedOrder)
         });
-        currentOrders = currentOrders.map(o => String(o.id) === String(order.id) ? updatedOrder : o);
+        updatedOrders = updatedOrders.map(o => String(o.id) === String(order.id) ? updatedOrder : o);
       }
     }
-    return currentOrders;
+    return updatedOrders;
   };
 
   const handleSave = async (table: string, payload: any) => {
@@ -167,14 +167,16 @@ const App: React.FC = () => {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
       const budgetId = payload.presupuesto_id || payload.id;
       
-      let currentOrdersState = data.orders || [];
+      // 1. Obtener pedidos frescos del servidor para evitar desincronización
+      const freshOrdersRes = await safeFetch(`${API_URL}?action=fetch&table=pedidos&admin_id=${session.admin_id}`);
+      let currentOrdersState = Array.isArray(freshOrdersRes) ? freshOrdersRes : [];
 
-      // 1. Limpieza previa si es edición
+      // 2. Limpieza previa si es edición (Eliminar ítems viejos de este presupuesto en los pedidos)
       if (isBudget && budgetId) {
-        currentOrdersState = await cleanupOrdersFromBudget(budgetId);
+        currentOrdersState = await cleanupOrdersFromBudget(budgetId, currentOrdersState);
       }
 
-      // 2. Guardar el presupuesto
+      // 3. Guardar el presupuesto en la DB
       const result = await safeFetch(`${API_URL}?action=save&table=${table}&admin_id=${session.admin_id}`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' }, 
@@ -183,7 +185,7 @@ const App: React.FC = () => {
       
       if (result.error) throw new Error(result.error);
 
-      // 3. Lógica de Abastecimiento Automático
+      // 4. Lógica de Abastecimiento Automático (Solo si no está anulado)
       if (isBudget && payload.estado !== 'Anulado' && (payload.tipo === 'Venta' || payload.tipo === 'Presupuesto')) {
         const pId = result.last_id || budgetId;
         const targetDate = String(payload.fecha || '').split(' ')[0] || getArgentinaDate();
@@ -192,9 +194,8 @@ const App: React.FC = () => {
         const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
           const cantidadNum = Number(item.cantidad) || 0;
           const bultosNum = (item.bultos === '' || item.bultos === null || item.bultos === undefined) ? 0 : Number(item.bultos) || 0;
-          const totalLineaNum = Number(item.totalLinea) || 0;
           
-          if (cantidadNum === 0 && bultosNum === 0 && totalLineaNum === 0) return acc;
+          if (cantidadNum === 0 && bultosNum === 0) return acc;
 
           const nombreProv = item.proveedor || "Sin Proveedor";
           if (!acc[nombreProv]) acc[nombreProv] = [];
@@ -202,15 +203,7 @@ const App: React.FC = () => {
           const art = data.articles.find((a: any) => String(a.id) === String(item.articleId));
           const costoReal = Number(art?.costo || 0);
 
-          const isDevolucion = cantidadNum < 0 || bultosNum < 0 || totalLineaNum < 0;
-          
-          let cantidadFinal = cantidadNum;
-          if (isDevolucion && cantidadNum > 0) {
-            cantidadFinal = -cantidadNum;
-          } else if (isDevolucion && cantidadNum === 0 && bultosNum < 0) {
-            cantidadFinal = -Math.abs(Number(art?.unidad_bulto || 1));
-          }
-
+          const isDevolucion = cantidadNum < 0 || bultosNum < 0;
           const descripcionOriginal = String(item.descripcion || '').trim();
           const descripcionFinal = isDevolucion && !descripcionOriginal.toUpperCase().startsWith('DEVOLUCION')
             ? `DEVOLUCION ${descripcionOriginal}`.trim()
@@ -218,12 +211,12 @@ const App: React.FC = () => {
 
           acc[nombreProv].push({
             ...item,
-            cantidad: cantidadFinal,
+            cantidad: cantidadNum,
             bultos: bultosNum,
             descripcion: descripcionFinal,
             origin_presupuesto_id: pId,
             costo_unitario: costoReal,
-            total_costo: Math.round(cantidadFinal * costoReal * 100) / 100,
+            total_costo: Math.round(cantidadNum * costoReal * 100) / 100,
             isDevolucion
           });
           return acc;
@@ -235,6 +228,7 @@ const App: React.FC = () => {
             (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase()
           );
 
+          // Buscar si ya existe un pedido para este proveedor en esta fecha
           const existingOrder = currentOrdersState.find((o: any) => 
             (o.proveedor === nombreProv || (provObj && o.proveedor_id === provObj.id)) && 
             String(o.fecha || '').split(' ')[0] === targetDate
@@ -251,7 +245,7 @@ const App: React.FC = () => {
                 : (Array.isArray(existingOrder.items) ? existingOrder.items : []);
             } catch(e) { currentOrderItems = []; }
             
-            // FILTRO CRÍTICO: Eliminar cualquier ítem que ya pertenezca a este presupuesto (evita duplicación por re-guardado)
+            // Asegurar que no haya duplicados del mismo presupuesto (por si acaso)
             const itemsFromOtherSources = currentOrderItems.filter((it: any) => 
               !it.origin_presupuesto_id || String(it.origin_presupuesto_id) !== String(pId)
             );
@@ -260,28 +254,19 @@ const App: React.FC = () => {
             finalItems = newItemsFromThisBudget;
           }
 
-          // Consolidación final de ítems en el pedido
+          // Consolidación final de ítems en el pedido para evitar líneas repetidas del mismo producto
           const mergedItemsMap = new Map();
           finalItems.forEach(it => {
-            const itCantidad = Number(it.cantidad) || 0;
-            const itBultos = (it.bultos === '' || it.bultos === null || it.bultos === undefined) ? 0 : Number(it.bultos);
-            
-            const keyBase = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase().replace(/^DEVOLUCION\s+/i, '')}`;
-            const key = `${keyBase}_${it.isDevolucion ? 'neg' : 'pos'}`;
+            const key = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion || '').trim().toUpperCase()}`;
             
             if (mergedItemsMap.has(key)) {
               const existing = mergedItemsMap.get(key);
-              existing.cantidad = Number(existing.cantidad) + itCantidad;
+              existing.cantidad = Number(existing.cantidad) + Number(it.cantidad);
               
-              const b2 = (existing.bultos === '' || existing.bultos === null || existing.bultos === undefined) ? 0 : Number(existing.bultos);
-              const sumBultos = itBultos + b2;
+              const b1 = (it.bultos === '' || it.bultos === null) ? 0 : Number(it.bultos);
+              const b2 = (existing.bultos === '' || existing.bultos === null) ? 0 : Number(existing.bultos);
+              const sumBultos = b1 + b2;
               existing.bultos = sumBultos !== 0 ? sumBultos : '';
-              
-              if (existing.cantidad < 0 && !existing.descripcion.toUpperCase().startsWith('DEVOLUCION')) {
-                existing.descripcion = `DEVOLUCION ${existing.descripcion}`;
-              } else if (existing.cantidad >= 0 && existing.descripcion.toUpperCase().startsWith('DEVOLUCION')) {
-                existing.descripcion = existing.descripcion.replace(/^DEVOLUCION\s+/i, '');
-              }
               
               existing.total_costo = Math.round(Number(existing.cantidad) * Number(existing.costo_unitario) * 100) / 100;
             } else {
@@ -381,7 +366,9 @@ const App: React.FC = () => {
         setIsSyncing(true);
         try {
           if (table === 'presupuestos' || table === 'presupuesto') {
-            await cleanupOrdersFromBudget(id);
+            const freshOrdersRes = await safeFetch(`${API_URL}?action=fetch&table=pedidos&admin_id=${session.admin_id}`);
+            const currentOrders = Array.isArray(freshOrdersRes) ? freshOrdersRes : [];
+            await cleanupOrdersFromBudget(id, currentOrders);
           }
           const result = await safeFetch(`${API_URL}?action=delete&table=${table}&id=${id}&admin_id=${session.admin_id}`);
           if (result.error) throw new Error(result.error);
