@@ -114,7 +114,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     d.setTextColor(255, 255, 255);
     d.setFontSize(10);
     d.setFont('times', 'bold');
-    const headers = ["PRODUCTO", "BLTO", "CANT", "   PRECIO U.", "TOTAL"];
+    const headers = ["PRODUCTO", "BLT", "  CAN", "   PRECIO U.", "TOTAL"];
     headers.forEach((h, i) => d.text(h, colPos[i] + (colWidths[i] / 2), y + 6, { align: 'center' }));
 
     y += tableHeaderHeight + 0.3; 
@@ -129,7 +129,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     
     // 1. Etiqueta "TOTAL DE BULTOS" debajo de PRODUCTO (alineada a la derecha de la columna)
     const bLabel = "TOTAL DE BULTOS";
-    const bLabelWidth = 50;
+    const bLabelWidth = 60;
     const bLabelX = colPos[1] - bLabelWidth - 2; // 2mm de margen antes de la columna BLTO
     
     d.setFillColor(APP_COLOR);
@@ -147,7 +147,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
 
     // 4. Total en pesos debajo de TOTAL (colPos[4])
     const totalVal = `$ ${formatN(order.total || 0)}`;
-    const tBoxWidth = 60; // Un poco más ancho para que quepa bien el símbolo $ y decimales
+    const tBoxWidth = 58; // Un poco más ancho para que quepa bien el símbolo $ y decimales
     const tBoxX = (PAGE_WIDTH - MARGIN) - tBoxWidth;
     
     d.setFillColor(APP_COLOR);
@@ -179,7 +179,7 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
 
         const item = itemsList[currentItemIdx];
         if (item) {
-          doc.setFontSize(15); 
+          doc.setFontSize(13); 
           doc.setFont('times', 'bold');
           doc.setTextColor(30, 41, 59);
           
