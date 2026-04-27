@@ -127,25 +127,30 @@ export const generateOrderPDF = (orderOrOrders: any | any[], options: { printOnl
     d.setFont('times', 'bold');
     const textY = FOOTER_Y + 7.5;
     
-    // Caja 1: Total Bultos (Alineado con columna BLTO)
+    // Caja 1: Total Bultos
+    // Ajustamos el ancho para que quepa "TOTAL BLT: XX" y lo centramos respecto a la columna BLTO
     const bultosVal = String(totalBultos);
-    const bLabel = "TOTAL BLT: ";
+    const bText = `TOTAL BLT: ${bultosVal}`;
+    const bBoxWidth = 45; 
+    // Centramos la caja sobre la columna de bultos (colPos[1])
+    const bBoxX = colPos[1] + (colWidths[1] / 2) - (bBoxWidth / 2);
     
     d.setFillColor(APP_COLOR);
-    // Dibujamos una caja que abarque un poco más para que la etiqueta no quede apretada
-    drawRoundedRect(d, colPos[1] - 15, FOOTER_Y, 30, FOOTER_HEIGHT, 2, 'F');
+    drawRoundedRect(d, bBoxX, FOOTER_Y, bBoxWidth, FOOTER_HEIGHT, 2, 'F');
     d.setTextColor(255, 255, 255);
-    d.text(`${bLabel}${bultosVal}`, colPos[1] + (colWidths[1]/2), textY, { align: 'center' });
+    d.text(bText, colPos[1] + (colWidths[1] / 2), textY, { align: 'center' });
 
-    // Caja 2: Total $ (Alineado con columna TOTAL)
+    // Caja 2: Total $
+    // Alineamos el borde derecho de la caja con el borde derecho de la tabla
     const totalVal = `$ ${formatN(order.total || 0)}`;
-    const tLabel = "TOTAL: ";
-    const tXEnd = colPos[4] + colWidths[4];
+    const tText = `TOTAL: ${totalVal}`;
+    const tBoxWidth = 55; 
+    const tBoxX = (PAGE_WIDTH - MARGIN) - tBoxWidth;
     
     d.setFillColor(APP_COLOR);
-    // Caja alineada al final de la columna total
-    drawRoundedRect(d, colPos[4] - 5, FOOTER_Y, colWidths[4] + 5, FOOTER_HEIGHT, 2, 'F');
-    d.text(`${tLabel}${totalVal}`, tXEnd - 2, textY, { align: 'right' });
+    drawRoundedRect(d, tBoxX, FOOTER_Y, tBoxWidth, FOOTER_HEIGHT, 2, 'F');
+    // Texto alineado a la derecha dentro de la caja
+    d.text(tText, (PAGE_WIDTH - MARGIN) - 3, textY, { align: 'right' });
   };
 
   orders.forEach((order, orderIndex) => {
