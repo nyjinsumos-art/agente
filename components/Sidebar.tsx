@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Settings, Users, Truck, Package, ShoppingCart, 
   ChevronDown, ChevronRight, X, Briefcase, CreditCard, 
   Calculator, UserCog, Database, FileText, Sparkles, Building, Wallet,
-  BarChart3, UserPlus, SearchCheck
+  BarChart3, UserPlus, SearchCheck, Users2
 } from 'lucide-react';
 import { ViewState } from '../types';
 
@@ -89,7 +89,6 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onChangeView, isOpen, se
       <div className={`fixed inset-y-0 left-0 w-72 bg-[#00A877] z-[70] transition-transform duration-500 ease-in-out shadow-2xl flex flex-col lg:static lg:translate-x-0 lg:shadow-none border-r border-white/10 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="h-24 flex items-center justify-between px-8 shrink-0">
           <div className="flex items-center gap-3">
-            {/* Nuevo Logotipo Operario SVG */}
             <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-lg overflow-hidden p-1.5 shrink-0">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" className="w-full h-full">
                 <rect width="512" height="512" rx="128" fill="#059669"/>
@@ -145,6 +144,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, onChangeView, isOpen, se
           {expandedMenus['CONFIGURACION'] && (
             <div className="space-y-1 px-3">
               <SubMenuItem label="Datos Empresa" view={ViewState.EMPRESA} icon={Building} />
+              <SubMenuItem label="Usuarios" view={ViewState.USUARIOS} icon={Users2} />
             </div>
           )}
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * GESTOR_MAS - API Bridge v166 (Composite Key Support for Config)
+ * GESTOR_MAS - API Bridge v167 (Password Hashing Support)
  */
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
@@ -33,7 +33,7 @@ try {
     $adminId = $_GET['admin_id'] ?? $input['admin_id'] ?? '';
 
     if ($action === 'test') {
-        endWithJson(["status" => "ok", "v" => 166, "db" => "connected"]);
+        endWithJson(["status" => "ok", "v" => 167, "db" => "connected"]);
     }
 
     if ($action === 'login') {
@@ -120,17 +120,20 @@ try {
         $id = $data[$pk] ?? null;
         unset($data[$pk]);
 
-        // SMART FILTER: Obtener columnas reales de la tabla
         $stmtCols = $pdo->query("DESCRIBE `$tableName` ");
         $validCols = $stmtCols->fetchAll(PDO::FETCH_COLUMN);
         
-        // Limpiar datos y filtrar solo columnas válidas
         $filteredData = [];
         foreach ($data as $key => $val) {
             if (in_array($key, $validCols)) {
                 if (is_array($val)) $val = json_encode($val, JSON_UNESCAPED_UNICODE);
                 $filteredData[$key] = ($val === null) ? '' : $val;
             }
+        }
+
+        // PASSWORD HASHING FOR USERS
+        if ($requestedTable === 'usuarios' && !empty($filteredData['password'])) {
+            $filteredData['password'] = password_hash($filteredData['password'], PASSWORD_DEFAULT);
         }
 
         if ($id && !in_array($requestedTable, ['empresa', 'configuracion']) && $id !== 'null' && $id !== '') {
@@ -140,7 +143,6 @@ try {
             $stmt->execute(array_merge(array_values($filteredData), [$id, $adminId]));
             endWithJson(["status" => "success", "updated" => $id]);
         } else {
-            // Para empresa y configuracion usamos REPLACE INTO para manejar claves primarias/únicas
             $verb = ($requestedTable === 'empresa' || $requestedTable === 'configuracion') ? "REPLACE" : "INSERT";
             $cols = array_keys($filteredData);
             $escapedCols = array_map(function($c) { return "`$c`"; }, $cols);
