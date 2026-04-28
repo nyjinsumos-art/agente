@@ -143,7 +143,7 @@ const App: React.FC = () => {
           hasChange = true;
         }
         return it;
-      }).filter(it => Number(it.cantidad) !== 0);
+      }).filter(it => Number(it.cantidad) !== 0 || (it._sources && Object.keys(it._sources).length > 0));
 
       if (hasChange) {
         if (newItems.length === 0) {
@@ -171,16 +171,16 @@ const App: React.FC = () => {
       const isBudget = (table === 'presupuestos' || table === 'presupuesto');
       const budgetId = payload.presupuesto_id || payload.id;
       
-      // 1. Obtener pedidos frescos
+      // 1. Obtener pedidos frescos para asegurar sincronía
       const freshOrdersRes = await safeFetch(`${API_URL}?action=fetch&table=pedidos&admin_id=${session.admin_id}`);
       let currentOrdersState = Array.isArray(freshOrdersRes) ? freshOrdersRes : [];
 
-      // 2. Limpieza previa si es edición
+      // 2. Si es edición, limpiar rastros del presupuesto en CUALQUIER fecha (por si cambió de fecha)
       if (isBudget && budgetId) {
         currentOrdersState = await cleanupOrdersFromBudget(budgetId, currentOrdersState);
       }
 
-      // 3. Guardar el presupuesto
+      // 3. Guardar el presupuesto principal
       const result = await safeFetch(`${API_URL}?action=save&table=${table}&admin_id=${session.admin_id}`, { 
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' }, 
@@ -189,13 +189,14 @@ const App: React.FC = () => {
       
       if (result.error) throw new Error(result.error);
 
-      // 4. Lógica de Abastecimiento Automático
+      // 4. Sincronización Automática con Pedidos de Compra
       if (isBudget && payload.estado !== 'Anulado') {
         const pId = result.last_id || budgetId;
         const budgetKey = `budget_${pId}`;
         const targetDate = String(payload.fecha || '').split(' ')[0] || getArgentinaDate();
         
-        const itemsByProvider = payload.items.reduce((acc: any, item: any) => {
+        // Agrupar items por proveedor
+        const itemsByProvider = (payload.items || []).reduce((acc: any, item: any) => {
           const prov = item.proveedor || "Sin Proveedor";
           if (!acc[prov]) acc[prov] = [];
           acc[prov].push(item);
@@ -204,6 +205,8 @@ const App: React.FC = () => {
 
         for (const nombreProv in itemsByProvider) {
           const provObj = data.providers.find((p: any) => (p.razon_social || "").trim().toUpperCase() === nombreProv.trim().toUpperCase());
+          
+          // Buscar pedido del mismo proveedor en la fecha destino
           const existingOrder = currentOrdersState.find((o: any) => 
             (o.proveedor === nombreProv || (provObj && o.proveedor_id === provObj.id)) && 
             String(o.fecha || '').split(' ')[0] === targetDate
@@ -216,18 +219,29 @@ const App: React.FC = () => {
             } catch(e) { orderItems = []; }
           }
 
-          // Consolidación por Producto (ID o Descripción)
+          // Mapa de consolidación: Tratamos cantidades negativas (devoluciones) como líneas separadas
           const consolidatedMap = new Map();
           
-          // Cargar ítems existentes en el mapa
+          // Cargar ítems existentes del pedido
           orderItems.forEach((it: any) => {
-            const key = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion).trim().toUpperCase()}`;
-            consolidatedMap.set(key, { ...it, _sources: it._sources || { manual: { qty: Number(it.cantidad), bultos: Number(it.bultos || 0) } } });
+            const isNegative = Number(it.cantidad) < 0;
+            const key = it.articleId 
+              ? `id_${it.articleId}_${isNegative}` 
+              : `desc_${String(it.descripcion).trim().toUpperCase()}_${isNegative}`;
+            
+            consolidatedMap.set(key, { 
+              ...it, 
+              _sources: it._sources || { manual: { qty: Number(it.cantidad), bultos: Number(it.bultos || 0) } } 
+            });
           });
 
-          // Sumar ítems del presupuesto actual
+          // Sumar/Integrar ítems del presupuesto actual
           itemsByProvider[nombreProv].forEach((it: any) => {
-            const key = it.articleId ? `id_${it.articleId}` : `desc_${String(it.descripcion).trim().toUpperCase()}`;
+            const isNegative = Number(it.cantidad) < 0;
+            const key = it.articleId 
+              ? `id_${it.articleId}_${isNegative}` 
+              : `desc_${String(it.descripcion).trim().toUpperCase()}_${isNegative}`;
+              
             const art = data.articles.find((a:any) => String(a.id) === String(it.articleId));
             const costo = Number(art?.costo || it.precioUnitario || 0);
             
@@ -260,7 +274,6 @@ const App: React.FC = () => {
               items: finalItems,
               total: Math.round(finalTotal * 100) / 100,
               fecha: targetDate,
-              // PRESERVACIÓN DE ESTADO: Si el pedido ya existe, mantenemos su estado (Pagado, etc)
               estado: existingOrder ? existingOrder.estado : 'A Pagar',
               proveedor_id: provObj?.id || existingOrder?.proveedor_id || null,
               proveedor_direccion: provObj?.direccion || existingOrder?.proveedor_direccion || '',
@@ -268,13 +281,19 @@ const App: React.FC = () => {
               proveedor_localidad: provObj?.localidad || existingOrder?.proveedor_localidad || ''
             };
 
-            await safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, {
+            const savePedRes = await safeFetch(`${API_URL}?action=save&table=pedidos&admin_id=${session.admin_id}`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(pedidoData)
             });
+            
+            // Actualizar estado local para el siguiente proveedor (por si hay solapamientos)
+            if (!existingOrder && savePedRes.last_id) {
+              currentOrdersState.push({ ...pedidoData, id: savePedRes.last_id });
+            }
           } else if (existingOrder) {
             await safeFetch(`${API_URL}?action=delete&table=pedidos&id=${existingOrder.id}&admin_id=${session.admin_id}`);
+            currentOrdersState = currentOrdersState.filter(o => o.id !== existingOrder.id);
           }
         }
       }
