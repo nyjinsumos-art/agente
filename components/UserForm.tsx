@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Save, X, User, Lock, Mail, Shield, Eye, EyeOff, UserPlus } from 'lucide-react';
+import { Save, X, User, Lock, Mail, Shield, Eye, EyeOff, UserPlus, AlertCircle } from 'lucide-react';
 
 interface UserFormProps {
   onCancel: () => void;
@@ -53,12 +53,14 @@ const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) =>
   const [formData, setFormData] = useState({
     username: '',
     password: '',
+    confirmPassword: '',
     email: '',
     nombre: '',
     rol: 'Vendedor'
   });
   
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const isEditing = !!initialData;
 
   useEffect(() => {
@@ -66,6 +68,7 @@ const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) =>
       setFormData({
         username: initialData.username || '',
         password: '',
+        confirmPassword: '',
         email: initialData.email || '',
         nombre: initialData.nombre || '',
         rol: initialData.rol || 'Vendedor'
@@ -76,14 +79,39 @@ const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) =>
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (error) setError(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = isEditing ? { ...formData, id: initialData.id } : formData;
-    if (isEditing && !formData.password) {
-      delete (payload as any).password;
+    
+    // Validaciones de contraseña
+    if (!isEditing && !formData.password) {
+      setError("La contraseña es obligatoria para nuevos usuarios.");
+      return;
     }
+
+    if (formData.password && formData.password !== formData.confirmPassword) {
+      setError("Las contraseñas no coinciden.");
+      return;
+    }
+
+    const payload: any = {
+      username: formData.username,
+      email: formData.email,
+      nombre: formData.nombre,
+      rol: formData.rol
+    };
+
+    if (isEditing) {
+      payload.id = initialData.id;
+    }
+
+    // Solo enviar contraseña si se escribió algo
+    if (formData.password) {
+      payload.password = formData.password;
+    }
+
     onSave(payload);
   };
 
@@ -112,6 +140,13 @@ const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) =>
         </header>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 md:p-10 space-y-8 scrollbar-hide bg-[#FAF3E1]/50">
+          {error && (
+            <div className="bg-rose-50 border-2 border-rose-100 text-rose-700 p-4 rounded-2xl flex items-center gap-3 animate-m3-sheet">
+              <AlertCircle size={20} />
+              <p className="text-xs font-bold uppercase tracking-widest">{error}</p>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="space-y-6">
                 <h3 className="text-[10px] font-black text-emerald-700 uppercase tracking-[0.2em] border-b border-black/10 pb-2">Seguridad</h3>
@@ -124,13 +159,19 @@ const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) =>
                   <input type="email" name="email" value={formData.email} onChange={handleChange} className="w-full px-4 py-4 bg-[#CCE5CF] border-2 border-transparent focus:border-emerald-500 rounded-2xl font-bold text-sm outline-none" required />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[9px] font-black text-slate-700 bg-[#CCE5CF] px-2 py-0.5 rounded-t-lg uppercase tracking-widest ml-1 inline-block">Contraseña</label>
+                  <label className="text-[9px] font-black text-slate-700 bg-[#CCE5CF] px-2 py-0.5 rounded-t-lg uppercase tracking-widest ml-1 inline-block">
+                    {isEditing ? 'Nueva Contraseña (Opcional)' : 'Contraseña'}
+                  </label>
                   <div className="relative">
                     <input type={showPassword ? "text" : "password"} name="password" value={formData.password} onChange={handleChange} className="w-full px-4 py-4 bg-[#CCE5CF] border-2 border-transparent focus:border-emerald-500 rounded-2xl font-bold text-sm outline-none" placeholder={isEditing ? "Dejar vacío para no cambiar" : ""} required={!isEditing} />
                     <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-emerald-600">
                        {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                     </button>
                   </div>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[9px] font-black text-slate-700 bg-[#CCE5CF] px-2 py-0.5 rounded-t-lg uppercase tracking-widest ml-1 inline-block">Confirmar Contraseña</label>
+                  <input type={showPassword ? "text" : "password"} name="confirmPassword" value={formData.confirmPassword} onChange={handleChange} className="w-full px-4 py-4 bg-[#CCE5CF] border-2 border-transparent focus:border-emerald-500 rounded-2xl font-bold text-sm outline-none" placeholder={isEditing ? "Repita la nueva contraseña" : ""} required={!isEditing || !!formData.password} />
                 </div>
               </div>
               <div className="space-y-6">
