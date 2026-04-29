@@ -61,6 +61,7 @@ const App: React.FC = () => {
   const [selectedOrderIds, setSelectedOrderIds] = useState<any[]>([]);
   const [isScanningSearch, setIsScanningSearch] = useState(false);
   const [inventorySearchTerm, setInventorySearchTerm] = useState('');
+  const [administradores, setAdministradores] = useState<Array<{id: string, nombre: string, email: string}>>([]);
 
   const addToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
     const id = Date.now();
@@ -116,7 +117,21 @@ const App: React.FC = () => {
     setIsAuthChecking(false);
   }, []);
 
-  useEffect(() => { if (session?.admin_id) syncData(); }, [session, syncData]);
+  useEffect(() => {
+    if (session?.admin_id) {
+      syncData();
+      loadAdministradores();
+    }
+  }, [session, syncData]);
+
+  const loadAdministradores = async () => {
+    try {
+      const result = await safeFetch(`${API_URL}?action=get_administradores`);
+      if (result.success) setAdministradores(result.data);
+    } catch (e) {
+      console.error('Error cargando administradores:', e);
+    }
+  };
 
   const cleanupOrdersFromBudget = async (budgetId: any, currentOrders: any[]) => {
     if (!session?.admin_id || !budgetId) return currentOrders;
@@ -405,7 +420,7 @@ const App: React.FC = () => {
                  {currentView === ViewState.PROVEEDORES && <ProviderForm onCancel={() => {setIsCreating(false); setEditingItem(null);}} initialData={editingItem} onSave={(p:any) => handleSave('proveedores', p)} addToast={addToast} />}
                  {currentView === ViewState.AGENTE_MANTENIMIENTO && <AgentForm onCancel={() => {setIsCreating(false); setEditingItem(null);}} initialData={editingItem} onSave={(p:any) => handleSave('agentes', p)} addToast={addToast} />}
                  {currentView === ViewState.TRANSPORTISTA && <TransporterForm onCancel={() => {setIsCreating(false); setEditingItem(null);}} initialData={editingItem} onSave={(p:any) => handleSave('transportistas', p)} addToast={addToast} />}
-                 {currentView === ViewState.USUARIOS && <UserForm onCancel={() => {setIsCreating(false); setEditingItem(null);}} initialData={editingItem} onSave={(p:any) => handleSave('usuarios', p)} addToast={addToast} />}
+                 {currentView === ViewState.USUARIOS && <UserForm onCancel={() => {setIsCreating(false); setEditingItem(null);}} initialData={editingItem} onSave={(p:any) => handleSave('usuarios', p)} administradores={administradores} />}
               </>
             ) : (
               <>

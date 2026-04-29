@@ -49,6 +49,70 @@ try {
         endWithJson(["error" => "Credenciales incorrectas"], 401);
     }
 
+    if ($action === 'get_administradores') {
+        $stmt = $pdo->prepare("SELECT id, nombre, email FROM usuarios WHERE rol = 'Administrador'");
+        $stmt->execute();
+        $admins = $stmt->fetchAll();
+        endWithJson(["success" => true, "data" => $admins]);
+    }
+
+    if ($action === 'signup') {
+        $email = trim($input['email'] ?? '');
+        $pass = trim($input['password'] ?? '');
+        $nombre = trim($input['nombre'] ?? '');
+        $rol = trim($input['rol'] ?? 'Vendedor');
+        $adminCode = trim($input['admin_code'] ?? '');
+        $adminIdAsignado = trim($input['admin_id_asignado'] ?? '');
+
+        if (empty($email) || empty($pass) || empty($nombre)) {
+            endWithJson(["error" => "Todos los campos son obligatorios"], 400);
+        }
+
+        $stmt = $pdo->prepare("SELECT id FROM usuarios WHERE email = ? OR username = ? LIMIT 1");
+        $stmt->execute([$email, $email]);
+        if ($stmt->fetch()) {
+            endWithJson(["error" => "Ya existe un usuario con ese email"], 409);
+        }
+
+        $hashedPass = password_hash($pass, PASSWORD_DEFAULT);
+
+        if ($rol === 'Administrador') {
+            $stmt = $pdo->prepare("SELECT valor FROM configuracion WHERE clave = 'habilitar_usuario' LIMIT 1");
+            $stmt->execute();
+            $config = $stmt->fetch();
+            if (!$config || $config['valor'] !== $adminCode) {
+                endWithJson(["error" => "Código de verificación de administrador incorrecto"], 403);
+            }
+            $stmt = $pdo->prepare("INSERT INTO usuarios (username, password, email, nombre, rol) VALUES (?, ?, ?, ?, 'Administrador')");
+            $stmt->execute([$email, $hashedPass, $email, $nombre]);
+            $newId = $pdo->lastInsertId();
+            $pdo->prepare("UPDATE usuarios SET admin_id = ? WHERE id = ?")->execute([$newId, $newId]);
+            endWithJson(["success" => true, "message" => "Administrador creado exitosamente"]);
+        }
+
+        if (!in_array($rol, ['Vendedor', 'Logística'])) {
+            endWithJson(["error" => "Rol no válido. Debe ser Vendedor o Logística"], 400);
+        }
+
+        if (empty($adminIdAsignado)) {
+            endWithJson(["error" => "Debe seleccionar un administrador"], 400);
+        }
+
+        $stmt = $pdo->prepare("SELECT id, admin_id FROM usuarios WHERE id = ? AND rol = 'Administrador' LIMIT 1");
+        $stmt->execute([$adminIdAsignado]);
+        $admin = $stmt->fetch();
+        if (!$admin) {
+            endWithJson(["error" => "El administrador seleccionado no existe"], 404);
+        }
+
+        $efectivoAdminId = $admin['admin_id'] ?: $admin['id'];
+
+        $stmt = $pdo->prepare("INSERT INTO usuarios (admin_id, username, password, email, nombre, rol) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$efectivoAdminId, $email, $hashedPass, $email, $nombre, $rol]);
+
+        endWithJson(["success" => true, "message" => "Usuario registrado exitosamente"]);
+    }
+
     if (empty($adminId)) throw new Exception("Sesión no válida (admin_id faltante)");
 
     $j_list = ['0ca6373096fdcc9b858b2edc942e0284', '1', '573652235', 'c2e0ab9bcd978e1560f67ec35772851dd880'];

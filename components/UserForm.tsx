@@ -5,9 +5,10 @@ interface UserFormProps {
   onCancel: () => void;
   onSave: (data: any) => void;
   initialData?: any;
+  administradores?: Array<{id: string, nombre: string, email: string}>;
 }
 
-const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) => {
+const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData, administradores = [] }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -56,7 +57,8 @@ const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) =>
     confirmPassword: '',
     email: '',
     nombre: '',
-    rol: 'Vendedor'
+    rol: 'Vendedor',
+    admin_id_asignado: ''
   });
   
   const [showPassword, setShowPassword] = useState(false);
@@ -71,7 +73,8 @@ const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) =>
         confirmPassword: '',
         email: initialData.email || '',
         nombre: initialData.nombre || '',
-        rol: initialData.rol || 'Vendedor'
+        rol: initialData.rol || 'Vendedor',
+        admin_id_asignado: initialData.admin_id || ''
       });
     }
   }, [initialData]);
@@ -100,7 +103,8 @@ const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) =>
       username: formData.username,
       email: formData.email,
       nombre: formData.nombre,
-      rol: formData.rol
+      rol: formData.rol,
+      admin_id: formData.admin_id_asignado || undefined
     };
 
     if (isEditing) {
@@ -188,6 +192,17 @@ const UserForm: React.FC<UserFormProps> = ({ onCancel, onSave, initialData }) =>
                       <option value="Logística">Logística</option>
                     </select>
                 </div>
+                {formData.rol !== 'Administrador' && (
+                  <div className="space-y-2">
+                    <label className="text-[9px] font-black text-slate-700 bg-[#CCE5CF] px-2 py-0.5 rounded-t-lg uppercase tracking-widest ml-1 inline-block">Administrador Asignado</label>
+                    <select name="admin_id_asignado" value={formData.admin_id_asignado} onChange={handleChange} className="w-full px-4 py-4 bg-white border-2 border-transparent focus:border-emerald-500 rounded-2xl font-black text-xs outline-none" required>
+                      <option value="">Seleccione un administrador</option>
+                      {administradores.map(admin => (
+                        <option key={admin.id} value={admin.id}>{admin.nombre} ({admin.email})</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
           </div>
         </form>

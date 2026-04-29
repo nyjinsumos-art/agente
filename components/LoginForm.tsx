@@ -135,12 +135,25 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, error }) => {
                 {formData.isAdminCreation ? (
                   <input type="text" value={formData.admin_code} onChange={e => setFormData({...formData, admin_code: e.target.value})} className="w-full px-6 py-5 bg-gray-50 border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-black text-sm" placeholder="Código de verificación" required />
                 ) : (
-                  <select value={formData.admin_id_asignado} onChange={e => setFormData({...formData, admin_id_asignado: e.target.value})} className="w-full px-6 py-5 bg-gray-50 border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-black text-sm" required>
-                    <option value="">Selecciona un Administrador</option>
-                    {administradores.map(admin => (
-                      <option key={admin.id} value={admin.id}>{admin.nombre}</option>
-                    ))}
-                  </select>
+                  <>
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Rol</label>
+                      <div className="flex gap-3">
+                        <button type="button" onClick={() => setFormData({...formData, rol: 'Vendedor'})} className={`flex-1 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${formData.rol === 'Vendedor' ? 'bg-emerald-600 text-white shadow-lg scale-105' : 'bg-gray-100 text-slate-500'}`}>
+                          <ShieldCheck size={16} className="inline mr-2" />Vendedor
+                        </button>
+                        <button type="button" onClick={() => setFormData({...formData, rol: 'Logística'})} className={`flex-1 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${formData.rol === 'Logística' ? 'bg-emerald-600 text-white shadow-lg scale-105' : 'bg-gray-100 text-slate-500'}`}>
+                          <ShieldCheck size={16} className="inline mr-2" />Logística
+                        </button>
+                      </div>
+                    </div>
+                    <select value={formData.admin_id_asignado} onChange={e => setFormData({...formData, admin_id_asignado: e.target.value})} className="w-full px-6 py-5 bg-gray-50 border-2 border-transparent focus:border-emerald-500 rounded-2xl outline-none font-black text-sm" required>
+                      <option value="">Selecciona un Administrador</option>
+                      {administradores.map(admin => (
+                        <option key={admin.id} value={admin.id}>{admin.nombre}</option>
+                      ))}
+                    </select>
+                  </>
                 )}
               </>
             )}
